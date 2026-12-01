@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Synapse</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .board{ width:min(480px, calc(100vw - 32px)); touch-action:none; user-select:none; -webkit-user-select:none; }
+    .board svg{ width:100%; height:auto; display:block; }
+    .bg{ fill:var(--bg); }
+    .gl line{ stroke:var(--line); stroke-width:1; }
+    .frame-r{ fill:none; stroke:var(--frame); stroke-width:2; }
+    .line{ fill:none; stroke-width:8; stroke-linecap:round; stroke-linejoin:round; }
+    .line.open{ opacity:.5; }
+    .wash{ opacity:.12; }
+    .solved .line{ opacity:1; }
+    .wrongline{ fill:none; stroke:var(--bad); stroke-width:3; stroke-dasharray:5 4; }
+    .num circle.disc{ fill:var(--bg); stroke:var(--fg); stroke-width:1.8; }
+    .num.active circle.disc{ fill:var(--sel); }
+    .num text.v{ font:750 17px var(--font); fill:var(--fg); text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+    .num.active text.v{ fill:var(--sel-fg); }
+    .num text.left{ font:700 9px var(--font); fill:var(--muted); text-anchor:middle; pointer-events:none; }
+    .num .rdot{ fill:#3d7dd8; display:none; } .num.revealed .rdot{ display:inline; }
+    .out circle.ring{ fill:var(--bg); stroke:var(--fg); stroke-width:1.8; }
+    .out circle.inner{ fill:none; stroke:var(--fg); stroke-width:1.4; }
+    .out circle.dot{ fill:var(--fg); }
+    .kring{ fill:none; stroke:var(--sel); stroke-width:3.5; pointer-events:none; }
+    .ripple-svg{ animation:svgRipple .5s ease both; animation-delay:var(--d,0ms); transform-box:fill-box; transform-origin:center; }
+    @keyframes svgRipple{ 40%{ transform:scale(1.15); } }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:540px">
+  <main class="stage">
+    <div class="board" id="board"><svg id="svg" aria-label="Synapse grid"></svg></div>
+  </main>
+</div>
+
+<template id="help-body">
+  <p class="sub">Wire every number to an outlet.</p>
+  <ul>
+    <li>Draw a line from each number to an outlet (◎). The line passes through exactly that many empty squares — the number and the outlet don't count.</li>
+    <li>Lines run horizontally and vertically, never cross or share a square, and can't pass through other numbers or outlets.</li>
+    <li>When you're done, every square is used and every outlet has one line.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 120 50" aria-label="Example">
+    <g stroke="currentColor" stroke-opacity=".25"><path d="M10 10h100v30H10zM30 10v30M50 10v30M70 10v30M90 10v30M10 25h100" fill="none"/></g>
+    <path d="M20 17.5H60V32.5H80" fill="none" stroke="#5b8def" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="20" cy="17.5" r="6.5" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><text x="20" y="21" font-size="9" font-weight="800" fill="currentColor" text-anchor="middle">3</text>
+    <circle cx="80" cy="32.5" r="6.5" fill="var(--bg)" stroke="currentColor" stroke-width="1.3"/><circle cx="80" cy="32.5" r="3" fill="none" stroke="currentColor"/>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Press on a number and drag. Drag back to retract; press on a square of a line to cut it there and carry on.</li>
+    <li>The small figure beside a number shows how many squares it still needs.</li>
+    <li>Keyboard: arrows move the yellow ring; <kbd>Space</kbd> or <kbd>Enter</kbd> picks the number there (on a line, it cuts the line there). Hold <kbd>Shift</kbd> with the arrows to draw from the end of the picked line; <kbd>⌫</kbd> steps it back.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  /* Puzzle: {size, numbers:[{r,c,value}], outlets:[{r,c}]}. A line runs from each number to an outlet,
+     passing through exactly `value` empty squares; lines never cross or share squares; every square and
+     every outlet ends up used. Solution: array of paths (lists of [r,c]), aligned with `numbers`. */
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* Every possible line for every number: self-avoiding walks through empty squares ending in an outlet. */
+  function candidates(p, cap = 400000){
+    const n = p.size, N = n * n;
+    const kind = new Int8Array(N); // 0 empty, 1 number, 2 outlet
+    p.numbers.forEach(q => kind[q.r * n + q.c] = 1);
+    p.outlets.forEach(q => kind[q.r * n + q.c] = 2);
+    const nb = (i) => { const r = Math.floor(i / n), c = i % n, o = []; if (r) o.push(i - n); if (r < n - 1) o.push(i + n); if (c) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; };
+    const NB = [...Array(N)].map((_, i) => nb(i));
+    const rows = [];
+    let total = 0, overflow = false;
+    p.numbers.forEach((q, k) => {
+      const start = q.r * n + q.c, want = q.value;
+      const path = [start], used = new Uint8Array(N); used[start] = 1;
+      (function walk(u, inner){
+        if (overflow) return;
+        for (const v of NB[u]){
+          if (used[v]) continue;
+          if (kind[v] === 2){ if (inner === want){ rows.push({ k, cells: [...path, v] }); if (++total > cap) overflow = true; } continue; }
+          if (kind[v] === 1 || inner === want) continue;
+          // the walk must still be able to reach an outlet: cheap Manhattan bound is skipped (outlets are many)
+          used[v] = 1; path.push(v);
+          walk(v, inner + 1);
+          path.pop(); used[v] = 0;
+        }
+      })(start, 0);
+    });
+    return { rows, overflow, N };
+  }
+
+  /* Dancing Links exact cover over squares; counts solutions up to `limit`. */
+  function exactCover(N, rows, limit){
+    const R = rows.length;
+    let size = 1 + N; for (const r of rows) size += r.cells.length;
+    const L = new Int32Array(size), Rt = new Int32Array(size), U = new Int32Array(size), D = new Int32Array(size), C = new Int32Array(size), Row = new Int32Array(size), S = new Int32Array(N + 1);
+    for (let c = 0; c <= N; c++){ L[c] = c - 1; Rt[c] = c + 1; U[c] = D[c] = c; C[c] = c; }
+    L[0] = N; Rt[N] = 0;
+    let node = N + 1;
+    rows.forEach((r, ri) => {
+      let first = -1;
+      for (const cell of r.cells){
+        const col = cell + 1, x = node++;
+        C[x] = col; Row[x] = ri; S[col]++;
+        U[x] = U[col]; D[x] = col; D[U[col]] = x; U[col] = x;
+        if (first < 0){ first = x; L[x] = Rt[x] = x; } else { L[x] = L[first]; Rt[x] = first; Rt[L[first]] = x; L[first] = x; }
+      }
+    });
+    const cover = (c) => { Rt[L[c]] = Rt[c]; L[Rt[c]] = L[c]; for (let i = D[c]; i !== c; i = D[i]) for (let j = Rt[i]; j !== i; j = Rt[j]){ D[U[j]] = D[j]; U[D[j]] = U[j]; S[C[j]]--; } };
+    const uncover = (c) => { for (let i = U[c]; i !== c; i = U[i]) for (let j = L[i]; j !== i; j = L[j]){ S[C[j]]++; D[U[j]] = j; U[D[j]] = j; } Rt[L[c]] = c; L[Rt[c]] = c; };
+    const sols = [], pick = [];
+    let steps = 0;
+    (function search(){
+      if (sols.length >= limit) return;
+      if (Rt[0] === 0){ sols.push(pick.slice()); return; }
+      if (++steps > 2e6) return;
+      let c = Rt[0], best = c;
+      for (; c !== 0; c = Rt[c]) if (S[c] < S[best]) best = c;
+      if (S[best] === 0) return;
+      cover(best);
+      for (let r = D[best]; r !== best; r = D[r]){
+        pick.push(Row[r]);
+        for (let j = Rt[r]; j !== r; j = Rt[j]) cover(C[j]);
+        search();
+        for (let j = L[r]; j !== r; j = L[j]) uncover(C[j]);
+        pick.pop();
+        if (sols.length >= limit) break;
+      }
+      uncover(best);
+    })();
+    return { sols, capped: steps > 2e6 };
+  }
+
+  function solve(p, limit = 2){
+    const n = p.size;
+    const { rows, overflow, N } = candidates(p);
+    if (overflow) return { count: -1, solutions: [] };
+    const { sols, capped } = exactCover(N, rows, limit);
+    if (capped) return { count: -1, solutions: [] };
+    const solutions = sols.map(pick => {
+      const out = new Array(p.numbers.length);
+      for (const ri of pick){ const r = rows[ri]; out[r.k] = r.cells.map(i => [Math.floor(i / n), i % n]); }
+      return out;
+    });
+    return { count: sols.length, solutions };
+  }
+
+  /* Tile the board with random paths (randomised end-to-end merging, as in the original), then keep the
+     tiling only if its numbers admit exactly one set of lines. */
+  function tile(n, minLen, maxLen){
+    const N = n * n, edges = [];
+    for (let i = 0; i < N; i++){ if (i % n < n - 1) edges.push([i, i + 1]); if (i + n < N) edges.push([i, i + n]); }
+    for (let attempt = 0; attempt < 400; attempt++){
+      const pathOf = [...Array(N)].map((_, i) => [i]);
+      const owner = [...Array(N).keys()];
+      shuffle(edges);
+      for (const [a, b] of edges){
+        const pa = pathOf[owner[a]], pb = pathOf[owner[b]];
+        if (pa === pb) continue;
+        const aEnd = pa[0] === a || pa[pa.length - 1] === a, bEnd = pb[0] === b || pb[pb.length - 1] === b;
+        if (!aEnd || !bEnd || pa.length + pb.length > maxLen) continue;
+        const A = pa[pa.length - 1] === a ? pa : pa.slice().reverse();
+        const B = pb[0] === b ? pb : pb.slice().reverse();
+        const merged = A.concat(B), id = owner[a];
+        pathOf[owner[b]] = null; pathOf[id] = merged;
+        for (const x of merged) owner[x] = id;
+      }
+      const paths = pathOf.filter(Boolean);
+      if (paths.every(pth => pth.length >= minLen)) return paths;
+    }
+    return null;
+  }
+  const PRESETS = {
+    easy:   { n: 7,  min: 3, max: 7 },
+    medium: { n: 8,  min: 3, max: 8 },
+    hard:   { n: 10, min: 4, max: 9 },
+  };
+  /* ---- Human-style grader. For each number, its possible lines (from candidates()); a square is
+     settled when every remaining line of some number covers it, or when only one number can still
+     reach it. Level 1 repeats those two observations; level 2 adds one-step what-ifs ("if this square
+     belonged to that number, something breaks"). grade: 1, 2, 3 (beyond), 0 (impossible). */
+  function grader(p){
+    const { rows, overflow, N } = candidates(p);
+    if (overflow) return null;
+    const K = p.numbers.length;
+    const byNum = [...Array(K)].map(() => []);
+    rows.forEach((r, i) => byNum[r.k].push(i));
+    const cellsOf = rows.map(r => r.cells);
+    // state: alive[k] = Int32Array of row indices; own[cell] = number index or -1; ban = Set of "cell*K+k"
+    function propagate(S){
+      const { alive, own, ban } = S;
+      for (let changed = true; changed; ){
+        changed = false;
+        const cover = [...Array(N)].map(() => new Set());
+        for (let k = 0; k < K; k++){
+          const keep = [];
+          for (const ri of alive[k]){
+            let ok = true; const cells = cellsOf[ri];
+            for (const c of cells){ if ((own[c] !== -1 && own[c] !== k) || ban.has(c * K + k)){ ok = false; break; } }
+            if (ok) for (let c = 0; c < N; c++) if (own[c] === k && !cells.includes(c)){ ok = false; break; }
+            if (ok) keep.push(ri);
+          }
+          if (!keep.length) return false;
+          if (keep.length !== alive[k].length){ alive[k] = keep; changed = true; }
+          // squares on every remaining line of k
+          const cnt = new Map();
+          for (const ri of keep) for (const c of cellsOf[ri]){ cnt.set(c, (cnt.get(c) || 0) + 1); cover[c].add(k); }
+          for (const [c, v] of cnt) if (v === keep.length && own[c] !== k){ if (own[c] !== -1) return false; own[c] = k; changed = true; }
+        }
+        for (let c = 0; c < N; c++){
+          if (!cover[c].size) return false;
+          if (cover[c].size === 1 && own[c] === -1){ own[c] = [...cover[c]][0]; changed = true; }
+        }
+      }
+      return true;
+    }
+    const fresh = () => ({ alive: byNum.map(a => a.slice()), own: new Int32Array(N).fill(-1), ban: new Set() });
+    const copy = (S) => ({ alive: S.alive.slice(), own: S.own.slice(), ban: new Set(S.ban) });
+    const solved = (S) => S.alive.every(a => a.length === 1);
+    function grade(maxLevel = 2){
+      const S = fresh();
+      if (!propagate(S)) return { grade: 0 };
+      if (solved(S)) return { grade: 1, S };
+      if (maxLevel < 2) return { grade: 3, S };
+      for (let progress = true; progress && !solved(S); ){
+        progress = false;
+        for (let c = 0; c < N && !progress; c++){
+          if (S.own[c] !== -1) continue;
+          const ks = new Set(); for (let k = 0; k < K; k++) if (!S.ban.has(c * K + k)) for (const ri of S.alive[k]) if (cellsOf[ri].includes(c)){ ks.add(k); break; }
+          for (const k of ks){
+            const T = copy(S); T.own[c] = k;
+            if (!propagate(T)){ S.ban.add(c * K + k); if (!propagate(S)) return { grade: 0 }; progress = true; break; }
+          }
+        }
+      }
+      return { grade: solved(S) ? 2 : 3, S };
+    }
+    return { grade, rows: rows.length };
+  }
+
+  const TARGET = { easy: 1, medium: 1, hard: 2 };
+  function generate(opts = {}){
+    const pr = PRESETS[opts.difficulty || 'medium'], n = opts.size || pr.n;
+    const t0 = Date.now(), target = TARGET[opts.difficulty || 'medium'];
+    let tries = 0;
+    while (Date.now() - t0 < 12000){
+      tries++;
+      const lateOk = Date.now() - t0 > 8000; // safety valve: any uniquely solvable tiling without blind guessing
+      const paths = tile(n, pr.min, pr.max);
+      if (!paths) continue;
+      for (const flip of [false, true]){
+        // either end of each line could be the number; try the reverse orientation as a second chance
+        const ps = paths.map((pth, k) => (flip && k % 2) ? pth.slice().reverse() : pth);
+        const numbers = ps.map(pth => ({ r: Math.floor(pth[0] / n), c: pth[0] % n, value: pth.length - 2 }));
+        const outlets = ps.map(pth => ({ r: Math.floor(pth[pth.length - 1] / n), c: pth[pth.length - 1] % n }));
+        const puzzle = { size: n, numbers, outlets };
+        const res = solve(puzzle, 2);
+        if (res.count !== 1) continue;
+        // keep it only if a person would grade it as intended (Easy/Medium: deduction; Hard: a what-if)
+        const G = grader(puzzle), gr = G ? G.grade(target).grade : 3;
+        if (gr === target || (lateOk && gr !== 3)) return { puzzle, solution: res.solutions[0], tries, grade: gr };
+      }
+    }
+    return null;
+  }
+
+  return { solve, generate, candidates, grader };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+const svg = $('svg'), NS = 'http://www.w3.org/2000/svg', CS = 44, PAD = 4;
+const TONES = ['#5b8def', '#e07a5f', '#3d9970', '#c9a227', '#9b6fd1', '#4aa3b5'];
+let P = null, SOL = null, paths = [], solved = false, active = -1, label = '', checked = new Set(), revealedNums = new Set();
+let numAt = new Map(), outAt = new Set(), tone = [];
+let kc = [0, 0], kbd = false; // keyboard ring: [row, col], and whether the keyboard is in use
+const hist = new Shell.History(sync);
+const mk = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const ctr = ([r, c]) => ({ x: PAD + c * CS + CS / 2, y: PAD + r * CS + CS / 2 });
+const key = (r, c) => r * P.size + c;
+const snap = () => ({ p: paths.map(p => p.map(c => c.slice())), rev: [...revealedNums] });
+const apply = (s) => { paths = s.p; revealedNums = new Set(s.rev || []); };
+
+// neighbouring lines get different tones (greedy colouring on adjacency of solution regions)
+function assignTones(){
+  const n = P.size, owner = new Int32Array(n * n).fill(-1);
+  SOL.forEach((p, k) => p.forEach(([r, c]) => owner[key(r, c)] = k));
+  tone = [];
+  SOL.forEach((p, k) => {
+    const near = new Set();
+    p.forEach(([r, c]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dr, dc]) => { const a = r + dr, b = c + dc; if (a >= 0 && b >= 0 && a < n && b < n){ const o = owner[key(a, b)]; if (o !== k && tone[o] !== undefined) near.add(tone[o]); } }));
+    tone[k] = [0, 1, 2, 3, 4, 5].find(t => !near.has(t)) ?? k % 6;
+  });
+}
+function build(){
+  const n = P.size, W = PAD * 2 + n * CS;
+  numAt = new Map(P.numbers.map((q, k) => [key(q.r, q.c), k]));
+  outAt = new Set(P.outlets.map(q => key(q.r, q.c)));
+  assignTones();
+  svg.setAttribute('viewBox', `0 0 ${W} ${W}`); svg.innerHTML = '';
+  mk('rect', { x: PAD, y: PAD, width: n * CS, height: n * CS, class: 'bg' });
+  mk('g', { id: 'wash' });
+  const g = mk('g', { class: 'gl' });
+  for (let k = 1; k < n; k++){ mk('line', { x1: PAD + k * CS, y1: PAD, x2: PAD + k * CS, y2: PAD + n * CS }, g); mk('line', { x1: PAD, y1: PAD + k * CS, x2: PAD + n * CS, y2: PAD + k * CS }, g); }
+  mk('rect', { x: PAD, y: PAD, width: n * CS, height: n * CS, class: 'frame-r' });
+  mk('g', { id: 'lines' }); mk('g', { id: 'marks' });
+  mk('rect', { id: 'kring', class: 'kring', x: -99, y: -99, width: CS - 4, height: CS - 4, rx: 3 });
+  P.outlets.forEach(q => { const { x, y } = ctr([q.r, q.c]); const o = mk('g', { class: 'out' }); mk('circle', { cx: x, cy: y, r: 13, class: 'ring' }, o); mk('circle', { cx: x, cy: y, r: 6.5, class: 'inner' }, o); mk('circle', { cx: x - 2.4, cy: y, r: 1.3, class: 'dot' }, o); mk('circle', { cx: x + 2.4, cy: y, r: 1.3, class: 'dot' }, o); });
+  P.numbers.forEach((q, k) => { const { x, y } = ctr([q.r, q.c]); const o = mk('g', { class: 'num', 'data-n': k }); mk('circle', { cx: x, cy: y, r: 15, class: 'disc' }, o); mk('text', { x, y: y + .5, class: 'v' }, o).textContent = q.value; mk('text', { x: x + 15, y: y - 13, class: 'left' }, o); mk('circle', { cx: x + 11, cy: y - 11, r: 3, class: 'rdot' }, o); });
+}
+function isDone(k){ const p = paths[k]; if (p.length < 2) return false; const e = p[p.length - 1]; return outAt.has(key(e[0], e[1])) && p.length - 2 === P.numbers[k].value; }
+function owner(r, c){ for (let k = 0; k < paths.length; k++){ const i = paths[k].findIndex(([a, b]) => a === r && b === c); if (i >= 0) return [k, i]; } return null; }
+const onTrack = (k) => paths[k].every(([r, c], i) => SOL[k][i] && SOL[k][i][0] === r && SOL[k][i][1] === c);
+
+function paint(){
+  const lines = $('lines'), wash = $('wash'), marks = $('marks');
+  lines.innerHTML = ''; wash.innerHTML = ''; marks.innerHTML = '';
+  const auto = Shell.settings.autocheck;
+  paths.forEach((p, k) => {
+    const col = TONES[tone[k]];
+    p.forEach(([r, c], i) => { if (i) mk('rect', { x: PAD + c * CS, y: PAD + r * CS, width: CS, height: CS, fill: col, class: 'wash' }, wash); });
+    if (p.length > 1){
+      const d = p.map((cell, i) => { const { x, y } = ctr(cell); return (i ? 'L' : 'M') + x + ' ' + y; }).join(' ');
+      mk('path', { d, stroke: col, class: 'line' + (isDone(k) ? '' : ' open') }, lines);
+      if (!solved && (checked.has(k) || (auto && !onTrack(k)))) mk('path', { d, class: 'wrongline' }, marks);
+    }
+  });
+  svg.querySelectorAll('.num').forEach(g => {
+    const k = +g.dataset.n, done = isDone(k), need = P.numbers[k].value - (paths[k].length - 1);
+    g.setAttribute('class', 'num' + (k === active && !solved ? ' active' : '') + (revealedNums.has(k) ? ' revealed' : ''));
+    g.querySelector('circle.disc').style.stroke = done ? TONES[tone[k]] : '';
+    g.querySelector('.left').textContent = !done && paths[k].length > 1 && need >= 0 ? need : '';
+  });
+  $('board').classList.toggle('solved', solved);
+  info(`${label} · ${P.numbers.filter((_, k) => isDone(k)).length}/${P.numbers.length} linked`);
+  const kr = $('kring');
+  if (kbd && !solved){
+    kr.setAttribute('x', PAD + kc[1] * CS + 2); kr.setAttribute('y', PAD + kc[0] * CS + 2); svg.appendChild(kr); // on top
+    const kk = key(kc[0], kc[1]), o = owner(kc[0], kc[1]);
+    svg.setAttribute('aria-label', `Synapse board. Ring on row ${kc[0] + 1}, column ${kc[1] + 1}` +
+      (numAt.has(kk) ? `, number ${P.numbers[numAt.get(kk)].value}` : outAt.has(kk) ? ', an outlet' : '') +
+      (o && !numAt.has(kk) ? `, on the line from ${P.numbers[o[0]].value}` : '') + (active >= 0 ? `. Drawing from ${P.numbers[active].value}` : ''));
+  } else kr.setAttribute('x', -99);
+}
+function complete(){
+  if (!P.numbers.every((_, k) => isDone(k))) return false;
+  const cells = new Set(); paths.forEach(p => p.forEach(([r, c]) => cells.add(key(r, c))));
+  return cells.size === P.size * P.size;
+}
+function changed(){
+  paint(); sync();
+  if (!solved && complete()){
+    solved = true; active = -1; paint(); sync();
+    [...svg.querySelectorAll('.num circle.disc')].forEach((c, k) => { c.style.setProperty('--d', `${k * 40}ms`); c.classList.add('ripple-svg'); });
+    Shell.win({ cells: [] });
+  } else {
+    if (P.numbers.every((_, k) => isDone(k))) toast('All linked — but some squares are still empty', 'bad');
+    persist();
+  }
+}
+function sync(){ const live = !!P && !solved; Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live }); }
+function persist(){ if (P && !solved) Shell.save({ P, SOL, paths, hist: hist.toJSON(), rev: [...revealedNums], label }); }
+
+/* --- drawing --- */
+function cellAt(e){
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const c = Math.floor((p.x - PAD) / CS), r = Math.floor((p.y - PAD) / CS);
+  return (r >= 0 && c >= 0 && r < P.size && c < P.size) ? [r, c] : null;
+}
+let drag = null;
+svg.addEventListener('pointerdown', (e) => {
+  if (!P || solved || Shell.isPaused()) return;
+  if (kbd){ kbd = false; paint(); } // the keyboard ring hides once you touch or click
+  const cell = cellAt(e); if (!cell) return;
+  const [r, c] = cell, kk = key(r, c);
+  let k; const before = snap();
+  if (numAt.has(kk)){ k = numAt.get(kk); paths[k] = [[r, c]]; }
+  else { const o = owner(r, c); if (!o) return; k = o[0]; paths[k] = paths[k].slice(0, o[1] + 1); }
+  e.preventDefault(); active = k; drag = { k, before }; checked.delete(k); revealedNums.delete(k); kc = [r, c];
+  try { svg.setPointerCapture(e.pointerId); } catch {}
+  Shell.ensureRunning(); paint();
+});
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const cell = cellAt(e); if (!cell) return;
+  const k = drag.k, [r, c] = cell; let last = paths[k][paths[k].length - 1];
+  if ((last[0] === r && last[1] === c) || (last[0] !== r && last[1] !== c)) return;
+  // walk square by square toward the pointer, so a fast drag that skips squares still draws a straight run
+  const dr = Math.sign(r - last[0]), dc = Math.sign(c - last[1]); let moved = false;
+  while ((last[0] !== r || last[1] !== c) && stepTo(k, last[0] + dr, last[1] + dc)){ moved = true; last = paths[k][paths[k].length - 1]; }
+  if (moved) paint();
+});
+// Move line k's end onto the neighbouring square (r,c): retract, extend, or finish at an outlet. False if not allowed.
+function stepTo(k, r, c){
+  const p = paths[k];
+  if (p.length > 1 && p[p.length - 2][0] === r && p[p.length - 2][1] === c){ p.pop(); return true; }
+  if (isDone(k)) return false;
+  const kk = key(r, c); if (numAt.has(kk)) return false;
+  const o = owner(r, c); if (o && o[0] === k) return false;
+  if (outAt.has(kk)){ if (p.length - 1 !== P.numbers[k].value || o) return false; p.push([r, c]); return true; }
+  if (p.length - 1 >= P.numbers[k].value) return false;
+  if (o) paths[o[0]] = paths[o[0]].slice(0, o[1]);
+  p.push([r, c]); return true;
+}
+const endDrag = () => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (JSON.stringify(snap()) !== JSON.stringify(d.before)) hist.push(d.before); // a press that changed nothing leaves no undo step
+  changed();
+};
+svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+
+/* --- keyboard: arrows move the ring; Space/Enter presses there (pick a number, or cut a line there and
+   carry on from it); Shift+arrows draw from the end of the picked line; Backspace steps it back. --- */
+const DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+function record(before){ if (JSON.stringify(snap()) !== JSON.stringify(before)){ hist.push(before); Shell.ensureRunning(); } changed(); }
+document.addEventListener('keydown', (e) => {
+  if (!P || solved || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || Shell.isPaused() || drag) return;
+  const d = DIRS[e.key];
+  if (d){
+    e.preventDefault(); kbd = true;
+    if (e.shiftKey && active >= 0 && !isDone(active)){
+      const end = paths[active][paths[active].length - 1], r = end[0] + d[0], c = end[1] + d[1];
+      if (r < 0 || c < 0 || r >= P.size || c >= P.size){ paint(); return; }
+      const before = snap();
+      if (stepTo(active, r, c)){ checked.delete(active); revealedNums.delete(active); const e2 = paths[active][paths[active].length - 1]; kc = [e2[0], e2[1]]; record(before); }
+      else { toast(paths[active].length - 1 >= P.numbers[active].value && !outAt.has(key(r, c)) ? 'This line has all its squares — end it on an outlet' : 'Can’t go that way', 'bad'); paint(); }
+      return;
+    }
+    if (e.shiftKey && active >= 0 && isDone(active)){ toast('That line is finished — press on one of its squares to redraw it', 'bad'); }
+    kc = [Math.min(P.size - 1, Math.max(0, kc[0] + d[0])), Math.min(P.size - 1, Math.max(0, kc[1] + d[1]))]; paint(); return;
+  }
+  if ((e.key === ' ' || e.key === 'Enter') && !Shell.onControl(e)){
+    e.preventDefault();
+    if (!kbd){ kbd = true; paint(); return; } // first press just shows the ring
+    const [r, c] = kc, kk = key(r, c), before = snap();
+    if (numAt.has(kk)){ const k = numAt.get(kk); active = k; if (paths[k].length > 1){ paint(); return; } paths[k] = [[r, c]]; checked.delete(k); revealedNums.delete(k); return record(before); }
+    const o = owner(r, c);
+    if (!o){ toast('Pick a number first, or a square on one of its lines', 'bad'); return; }
+    active = o[0]; paths[o[0]] = paths[o[0]].slice(0, o[1] + 1); checked.delete(o[0]); revealedNums.delete(o[0]); record(before);
+    return;
+  }
+  if (e.key === 'Backspace' && active >= 0 && paths[active].length > 1){
+    e.preventDefault(); const before = snap(); paths[active].pop(); const end = paths[active][paths[active].length - 1]; kc = [end[0], end[1]]; checked.delete(active); record(before); return;
+  }
+  if (e.key === 'Escape' && active >= 0){ active = -1; paint(); }
+});
+
+Shell.init({
+  id: 'synapse', title: 'Synapse',
+  async onNew(d){
+    const res = await Shell.job('generate', { difficulty: d });
+    if (!res) throw new Error('no puzzle');
+    P = res.puzzle; SOL = res.solution; paths = P.numbers.map(q => [[q.r, q.c]]); kc = [P.numbers[0].r, P.numbers[0].c];
+    solved = false; active = -1; checked = new Set(); revealedNums = new Set();
+    label = `${P.size}×${P.size} · ${P.numbers.length} lines`;
+    hist.clear(); timer.reset(); build(); changed();
+  },
+  onResume(s){ P = s.P; SOL = s.SOL; paths = s.paths; label = s.label; kc = [P.numbers[0].r, P.numbers[0].c]; revealedNums = new Set(s.rev || []); solved = false; active = -1; checked = new Set(); build(); hist.load(s.hist); paint(); sync(); },
+  hasProgress: () => paths.some(p => p.length > 1),
+  isSolved: () => solved,
+  onUndo(){ const s = hist.undo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onRedo(){ const s = hist.redo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onCheck(){
+    checked = new Set(paths.map((p, k) => p.length > 1 && !onTrack(k) ? k : -1).filter(k => k >= 0)); paint();
+    toast(checked.size ? `${checked.size} line${checked.size > 1 ? 's go' : ' goes'} astray` : 'Every line so far is on track', checked.size ? 'bad' : '');
+  },
+  onHint(){
+    const wrong = paths.map((p, k) => p.length > 1 && !onTrack(k) ? k : -1).filter(k => k >= 0);
+    hist.push(snap());
+    if (wrong.length){
+      const k = wrong[0]; let i = 0; while (i < paths[k].length && SOL[k][i] && SOL[k][i][0] === paths[k][i][0] && SOL[k][i][1] === paths[k][i][1]) i++;
+      paths[k] = paths[k].slice(0, Math.max(1, i)); active = k; checked.delete(k);
+      changed(); return toast('Trimmed a line that went astray', 'bad');
+    }
+    const inProgress = paths.findIndex((p, j) => p.length > 1 && !isDone(j));
+    const open = P.numbers.map((_, k) => isDone(k) ? -1 : k).filter(k => k >= 0).sort((a, b) => P.numbers[a].value - P.numbers[b].value);
+    if (!open.length) return;
+    const k = inProgress >= 0 ? inProgress : open[0];
+    for (const [r, c] of SOL[k]){ const o = owner(r, c); if (o && o[0] !== k) paths[o[0]] = paths[o[0]].slice(0, Math.max(1, o[1])); }
+    paths[k] = SOL[k].map(c => c.slice()); active = k; revealedNums.add(k);
+    Shell.ensureRunning(); changed();
+  },
+  onReveal(){ hist.push(snap()); paths.forEach((p, k) => { if (!onTrack(k) || !isDone(k)) revealedNums.add(k); }); paths = SOL.map(p => p.map(c => c.slice())); checked.clear(); changed(); },
+  onRestart(){ hist.push(snap()); paths = P.numbers.map(q => [[q.r, q.c]]); active = -1; checked.clear(); revealedNums.clear(); changed(); },
+  onSettings(){ if (P) paint(); },
+});
+</script>
+</body>
+</html>

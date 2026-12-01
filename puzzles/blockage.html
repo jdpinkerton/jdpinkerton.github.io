@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Blockage</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    :root{ --car:#b9bcc2; --truck:#8d9198; --target:#d0312d; }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --car:#55585e; --truck:#7a7e85; --target:#e5484d; } }
+    :root[data-theme="dark"]{ --car:#55585e; --truck:#7a7e85; --target:#e5484d; }
+    .bwrap{ position:relative; padding-right:calc(var(--cell) * .45); --cell:clamp(42px, calc((100vw - 60px) / 6.6), 62px); --gap:4px; }
+    .board{ position:relative; width:calc(var(--cell) * 6 + var(--gap) * 7); height:calc(var(--cell) * 6 + var(--gap) * 7);
+      background:var(--line); border:2px solid var(--frame); touch-action:none; user-select:none; -webkit-user-select:none; }
+    .slot{ position:absolute; width:var(--cell); height:var(--cell); background:var(--bg); }
+    .creator .slot{ cursor:copy; }
+    .exit{ position:absolute; right:calc(var(--cell) * -.48); width:calc(var(--cell) * .42); display:grid; place-items:center;
+      font-size:10px; font-weight:800; letter-spacing:.14em; color:var(--muted); writing-mode:vertical-rl; }
+    .exit::before{ content:''; position:absolute; left:-6px; top:0; bottom:0; width:4px; background:var(--target); }
+    .block{ position:absolute; border-radius:6px; cursor:grab; background:var(--car); display:grid; place-items:center;
+      transition:left .16s ease, top .16s ease; touch-action:none; }
+    .block.truck{ background:var(--truck); }
+    .block.target{ background:var(--target); }
+    .block.target::after{ content:''; width:28%; height:28%; border-top:3px solid #fff; border-right:3px solid #fff; transform:rotate(45deg) translate(-12%, 12%); opacity:.9; }
+    .block.dragging{ transition:none; cursor:grabbing; z-index:20; box-shadow:0 6px 16px rgba(0,0,0,.25); }
+    .block.sel{ box-shadow:0 0 0 3px var(--sel); z-index:15; }
+    .block:focus{ outline:none; } .block:focus-visible{ box-shadow:0 0 0 3px var(--sel); }
+    .block .rdot{ position:absolute; top:5px; right:5px; width:7px; height:7px; border-radius:50%; background:#3d7dd8; }
+    .block.leaving{ transition:left .45s ease-in, opacity .45s ease-in; opacity:0; }
+    .creator .block::before{ content:attr(data-id); color:var(--fg); font-weight:800; font-size:12px; }
+    .creator .block.target::after{ display:none; }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:520px">
+  <main class="stage">
+    <div class="bwrap"><div id="board" class="board" aria-label="Blockage board"></div></div>
+  </main>
+  <div class="io" id="io">
+    <div class="note">Click an empty square to add a block. With a block selected: arrows move it anywhere, <b>R</b> rotates, <b>L</b> toggles length 2 / 3, <b>Delete</b> removes.</div>
+    <div class="row"><button class="pill" id="btnExport">Export JSON</button><button class="pill" id="btnImport">Import JSON</button><button class="pill" id="btnPlay">Play this layout</button></div>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<template id="help-body">
+  <p class="sub">Clear the way for the red block.</p>
+  <ul>
+    <li>Slide the red block out through the exit on the right.</li>
+    <li>Blocks only move along their length — sideways blocks left and right, upright blocks up and down — and can't pass through each other.</li>
+    <li>Sliding one block any distance is one move. <b>Par</b> is the fewest moves possible.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 120 50" aria-label="Example">
+    <rect x="4" y="4" width="104" height="42" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="109" y="18" width="3" height="14" fill="#d0312d"/>
+    <rect x="8" y="19" width="32" height="12" rx="3" fill="#d0312d"/><rect x="62" y="7" width="12" height="36" rx="3" fill="#8d9198"/>
+    <path d="M68 46v4M80 25h22" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2"/>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Drag a block to slide it, or select it (tap or <kbd>Tab</kbd>) and use the arrow keys.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  const SIZE = 6, EXIT_ROW = 2;
+  // A block: {id, r, c, len, orient:'H'|'V', type:'target'|'normal'}. Only one coordinate ever changes.
+  // A state is the vector of moving coordinates (c for H blocks, r for V blocks), packed into one number.
+  const rnd = (n) => Math.floor(Math.random() * n);
+
+  function prep(blocks){
+    const fixed = blocks.map(b => b.orient === 'H' ? b.r : b.c);
+    const pos = blocks.map(b => b.orient === 'H' ? b.c : b.r);
+    const H = blocks.map(b => b.orient === 'H');
+    const len = blocks.map(b => b.len);
+    const t = blocks.findIndex(b => b.type === 'target');
+    return { fixed, pos, H, len, t, n: blocks.length };
+  }
+  const pack = (pos) => { let k = 0; for (let i = pos.length - 1; i >= 0; i--) k = k * 8 + pos[i]; return k; };
+  function unpack(k, n, out){ for (let i = 0; i < n; i++){ out[i] = k % 8; k = Math.floor(k / 8); } return out; }
+
+  function occupancy(S, pos, grid){
+    grid.fill(-1);
+    for (let i = 0; i < S.n; i++){
+      for (let k = 0; k < S.len[i]; k++){
+        const r = S.H[i] ? S.fixed[i] : pos[i] + k, c = S.H[i] ? pos[i] + k : S.fixed[i];
+        if (grid[r * SIZE + c] !== -1) return false;
+        grid[r * SIZE + c] = i;
+      }
+    }
+    return true;
+  }
+  // Calls fn(blockIndex, newPos) for every legal slide (any distance counts as one move).
+  function forEachMove(S, pos, grid, fn){
+    occupancy(S, pos, grid);
+    for (let i = 0; i < S.n; i++){
+      const p = pos[i], L = S.len[i], f = S.fixed[i];
+      const at = S.H[i] ? (x) => grid[f * SIZE + x] : (x) => grid[x * SIZE + f];
+      for (let q = p - 1; q >= 0 && at(q) === -1; q--) fn(i, q);
+      for (let q = p + 1; q + L - 1 < SIZE && at(q + L - 1) === -1; q++) fn(i, q);
+    }
+  }
+  const isGoal = (S, pos) => pos[S.t] === SIZE - S.len[S.t];
+
+  /* Explore the whole state space reachable from `blocks`, then measure every state's distance to
+     the nearest solved state (moves are reversible, so one backwards BFS from all goals does it). */
+  function analyse(blocks, cap = 400000){
+    const S = prep(blocks);
+    const grid = new Int8Array(SIZE * SIZE);
+    if (!occupancy(S, S.pos, grid)) return null;
+    const start = pack(S.pos);
+    const seen = new Map([[start, -1]]);
+    const order = [start];
+    const tmp = new Array(S.n);
+    const goals = [];
+    for (let h = 0; h < order.length; h++){
+      const k = order[h];
+      unpack(k, S.n, tmp);
+      if (isGoal(S, tmp)) goals.push(k);
+      forEachMove(S, tmp.slice(), grid, (i, q) => {
+        const old = tmp[i]; tmp[i] = q; const nk = pack(tmp); tmp[i] = old;
+        if (!seen.has(nk)){ seen.set(nk, -1); order.push(nk); }
+      });
+      if (order.length > cap) return { S, start, size: order.length, capped: true, dist: null };
+    }
+    if (!goals.length) return { S, start, size: order.length, dist: null, solvable: false };
+    const dist = seen; // reuse: -1 = unvisited
+    const q = [];
+    for (const g of goals){ dist.set(g, 0); q.push(g); }
+    for (let h = 0; h < q.length; h++){
+      const k = q[h], d = dist.get(k);
+      unpack(k, S.n, tmp);
+      forEachMove(S, tmp.slice(), grid, (i, p) => {
+        const old = tmp[i]; tmp[i] = p; const nk = pack(tmp); tmp[i] = old;
+        if (dist.get(nk) === -1){ dist.set(nk, d + 1); q.push(nk); }
+      });
+    }
+    return { S, start, size: order.length, dist, solvable: true };
+  }
+
+  function toBlocks(base, S, pos){
+    return base.map((b, i) => S.H[i] ? { ...b, c: pos[i] } : { ...b, r: pos[i] });
+  }
+
+  /* Optimal solution from the given layout: list of {i, to} slides. Forward BFS (stops at first goal). */
+  function solve(blocks, cap = 600000){
+    const S = prep(blocks);
+    const grid = new Int8Array(SIZE * SIZE);
+    if (!occupancy(S, S.pos, grid)) return null;
+    const start = pack(S.pos);
+    const parent = new Map([[start, null]]);
+    const q = [start], tmp = new Array(S.n);
+    for (let h = 0; h < q.length; h++){
+      const k = q[h];
+      unpack(k, S.n, tmp);
+      if (isGoal(S, tmp)){
+        const path = []; let cur = k;
+        while (parent.get(cur)){ const [prev, i, to] = parent.get(cur); path.push({ i, to }); cur = prev; }
+        return path.reverse();
+      }
+      forEachMove(S, tmp.slice(), grid, (i, p) => {
+        const old = tmp[i]; tmp[i] = p; const nk = pack(tmp); tmp[i] = old;
+        if (!parent.has(nk)){ parent.set(nk, [k, i, p]); q.push(nk); }
+      });
+      if (q.length > cap) return null;
+    }
+    return null;
+  }
+
+  const ID = 'ABCDEFGHIJKLMNOPQRSUVWXYZ'; // no T: reserved for the target
+  function randomLayout(count, opts){
+    const grid = new Int8Array(SIZE * SIZE).fill(-1);
+    const blocks = [];
+    const place = (b) => {
+      for (let k = 0; k < b.len; k++){ const r = b.orient === 'V' ? b.r + k : b.r, c = b.orient === 'H' ? b.c + k : b.c; if (grid[r * SIZE + c] !== -1) return false; }
+      for (let k = 0; k < b.len; k++){ const r = b.orient === 'V' ? b.r + k : b.r, c = b.orient === 'H' ? b.c + k : b.c; grid[r * SIZE + c] = blocks.length; }
+      blocks.push(b); return true;
+    };
+    place({ id: 'T', r: EXIT_ROW, c: rnd(opts.targetMaxC + 1), len: 2, orient: 'H', type: 'target' });
+    let guard = 0;
+    while (blocks.length < count && guard++ < 400){
+      const len = Math.random() < opts.trucks ? 3 : 2;
+      const orient = Math.random() < 0.5 ? 'H' : 'V';
+      // a horizontal block in the exit row would wall the target in for good
+      const r = orient === 'H' ? rnd(SIZE) : rnd(SIZE - len + 1);
+      if (orient === 'H' && r === EXIT_ROW) continue;
+      const c = orient === 'H' ? rnd(SIZE - len + 1) : rnd(SIZE);
+      place({ id: ID[blocks.length - 1], r, c, len, orient, type: 'normal' });
+    }
+    return blocks;
+  }
+
+  function mutate(blocks, set){
+    const out = blocks.map(b => ({ ...b }));
+    const grid = new Int8Array(SIZE * SIZE).fill(-1);
+    const fill = () => { grid.fill(-1); out.forEach((b, i) => { for (let k = 0; k < b.len; k++) grid[(b.orient === 'V' ? b.r + k : b.r) * SIZE + (b.orient === 'H' ? b.c + k : b.c)] = i; }); };
+    const roll = Math.random();
+    if (roll < 0.35 && out.length > 6){ // drop a block
+      const i = 1 + rnd(out.length - 1); if (out[i].type === 'target') return null; out.splice(i, 1);
+    } else { // add (or replace) a block
+      if (roll < 0.7 && out.length > 6){ const i = 1 + rnd(out.length - 1); if (out[i].type !== 'target') out.splice(i, 1); }
+      if (out.length >= 14) return null;
+      fill();
+      for (let tries = 0; tries < 60; tries++){
+        const len = Math.random() < set.trucks ? 3 : 2, orient = Math.random() < 0.5 ? 'H' : 'V';
+        const r = orient === 'H' ? rnd(SIZE) : rnd(SIZE - len + 1);
+        if (orient === 'H' && r === EXIT_ROW) continue;
+        const c = orient === 'H' ? rnd(SIZE - len + 1) : rnd(SIZE);
+        let ok = true;
+        for (let k = 0; k < len && ok; k++) if (grid[(orient === 'V' ? r + k : r) * SIZE + (orient === 'H' ? c + k : c)] !== -1) ok = false;
+        if (ok){ out.push({ id: '?', r, c, len, orient, type: 'normal' }); break; }
+      }
+    }
+    let j = 0; out.forEach(b => { if (b.type !== 'target') b.id = ID[j++]; });
+    return out;
+  }
+
+  const BANDS = { easy: [5, 9], medium: [10, 17], hard: [18, 30] };
+  const SETTINGS = {
+    easy:   { count: [7, 9],   trucks: 0.2,  targetMaxC: 2, budget: 1500 },
+    medium: { count: [9, 12],  trucks: 0.3,  targetMaxC: 2, budget: 2500 },
+    hard:   { count: [10, 13], trucks: 0.35, targetMaxC: 1, budget: 5000 },
+  };
+
+  /* Retrograde generation: sample a random layout, map its entire state space, and start the player
+     from the state that is farthest (in slide moves) from any solution — or one inside the band. */
+  function generate(opts = {}){
+    const diff = opts.difficulty || 'medium';
+    const [lo, hi] = BANDS[diff], set = SETTINGS[diff];
+    const t0 = Date.now();
+    let best = null;
+    while (!best || Date.now() - t0 < set.budget || (best.moves < lo && Date.now() - t0 < set.budget * 2)){
+      const count = set.count[0] + rnd(set.count[1] - set.count[0] + 1);
+      // half the time, perturb the best layout so far (hill-climbing); otherwise sample afresh
+      const base = (best && Math.random() < 0.6) ? mutate(best.blocks, set) : randomLayout(count, set);
+      if (!base) continue;
+      const A = analyse(base, 250000);
+      if (!A || !A.dist) continue;
+      // pick a state in the band (prefer the hardest that fits); avoid states where the target is already out
+      let pick = null, pickD = -1;
+      const tmp = new Array(A.S.n);
+      for (const [k, d] of A.dist){
+        if (d > hi || d <= pickD) continue;
+        pick = k; pickD = d;
+      }
+      if (pick === null) continue;
+      const score = pickD >= lo ? pickD + 100 : pickD;
+      if (!best || score > best.score){
+        unpack(pick, A.S.n, tmp);
+        best = { score, moves: pickD, blocks: toBlocks(base, A.S, tmp), states: A.size };
+      }
+      if (best.moves >= lo && diff !== 'hard') break;
+      if (diff === 'hard' && best.moves >= 26) break;
+    }
+    return { blocks: best.blocks, moves: best.moves, states: best.states };
+  }
+
+  return { SIZE, EXIT_ROW, analyse, solve, generate, prep, pack };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+const N = Engine.SIZE, EXIT = Engine.EXIT_ROW, ID = 'ABCDEFGHIJKLMNOPQRSUVWXYZ';
+let blocks = [], initial = [], par = null, moves = 0, solved = false, animating = false, custom = false;
+let selId = null, lastKeyMove = null, hinted = new Set(), runId = 0; // runId: bumped whenever the puzzle changes, so a replay can tell it is stale
+const validBlocks = (bs) => Array.isArray(bs) && bs.filter(b => b && b.type === 'target').length === 1 && bs.every(b => b && (b.orient === 'H' || b.orient === 'V') && (b.len === 2 || b.len === 3)
+  && Number.isInteger(b.r) && Number.isInteger(b.c) && b.r >= 0 && b.c >= 0 && (b.orient === 'H' ? b.r < N && b.c + b.len <= N : b.c < N && b.r + b.len <= N))
+  && new Set(bs.map(b => b.id)).size === bs.length && !!Engine.analyse(bs, 0);
+const hist = new Shell.History(sync);
+const boardEl = $('board');
+const snap = () => ({ blocks: blocks.map(b => ({ ...b })), moves, hinted: [...hinted] });
+const apply = (s) => { blocks = s.blocks; moves = s.moves; hinted = new Set(s.hinted || []); };
+
+function metrics(){ const cell = boardEl.querySelector('.slot').getBoundingClientRect().width; return { cell, gap: (boardEl.clientWidth - N * cell) / (N + 1) }; }
+const posCSS = (k) => `calc(var(--gap) + ${k} * (var(--cell) + var(--gap)))`;
+function build(){
+  boardEl.innerHTML = '';
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++){
+    const s = document.createElement('div'); s.className = 'slot'; s.style.left = posCSS(c); s.style.top = posCSS(r);
+    s.addEventListener('click', () => { if (Shell.creatorOn()) addBlockAt(r, c); else select(null); });
+    boardEl.appendChild(s);
+  }
+  const ex = document.createElement('div'); ex.className = 'exit'; ex.textContent = 'EXIT';
+  ex.style.top = posCSS(EXIT); ex.style.height = 'var(--cell)'; boardEl.appendChild(ex);
+  renderBlocks();
+}
+function renderBlocks(){
+  const existing = new Map([...boardEl.querySelectorAll('.block')].map(el => [el.dataset.id, el]));
+  blocks.forEach(b => {
+    let el = existing.get(b.id);
+    if (!el){
+      el = document.createElement('div'); el.className = 'block'; el.dataset.id = b.id; el.tabIndex = 0;
+      el.addEventListener('pointerdown', (e) => startDrag(e, b.id));
+      el.addEventListener('focus', () => { if (!dragging) select(b.id, false); });
+      boardEl.appendChild(el);
+    }
+    existing.delete(b.id);
+    el.className = 'block' + (b.type === 'target' ? ' target' : b.len === 3 ? ' truck' : '') + (b.id === selId ? ' sel' : '');
+    el.innerHTML = hinted.has(b.id) && !solved ? '<span class="rdot"></span>' : '';
+    const w = b.orient === 'H' ? b.len : 1, h = b.orient === 'V' ? b.len : 1;
+    el.style.width = `calc(${w} * var(--cell) + ${w - 1} * var(--gap))`; el.style.height = `calc(${h} * var(--cell) + ${h - 1} * var(--gap))`;
+    el.style.left = posCSS(b.c); el.style.top = posCSS(b.r);
+    el.setAttribute('aria-label', `${b.type === 'target' ? 'Red block' : 'Block ' + b.id}, ${b.orient === 'H' ? 'sideways' : 'upright'}, row ${b.r + 1} column ${b.c + 1}`);
+  });
+  existing.forEach(el => el.remove());
+}
+function occ(except){
+  const g = Array.from({ length: N }, () => Array(N).fill(null));
+  for (const b of blocks){ if (b.id === except) continue; for (let k = 0; k < b.len; k++) g[b.orient === 'V' ? b.r + k : b.r][b.orient === 'H' ? b.c + k : b.c] = b.id; }
+  return g;
+}
+function freeRange(b){
+  const g = occ(b.id);
+  if (b.orient === 'H'){ let lo = b.c, hi = b.c; while (lo - 1 >= 0 && !g[b.r][lo - 1]) lo--; while (hi + b.len < N && !g[b.r][hi + b.len]) hi++; return [lo, hi]; }
+  let lo = b.r, hi = b.r; while (lo - 1 >= 0 && !g[lo - 1][b.c]) lo--; while (hi + b.len < N && !g[hi + b.len][b.c]) hi++; return [lo, hi];
+}
+const posOf = (b) => b.orient === 'H' ? b.c : b.r;
+const setPos = (b, p) => { if (b.orient === 'H') b.c = p; else b.r = p; };
+
+function commitMove(b, to, { merge = false, hint = false } = {}){
+  if (posOf(b) === to) return false;
+  if (!merge){ hist.push(snap()); moves++; }
+  setPos(b, to);
+  if (hint) hinted.add(b.id); else hinted.delete(b.id);
+  Shell.ensureRunning(); changed();
+  return true;
+}
+function paintInfo(){ info(par == null ? `${moves} move${moves === 1 ? '' : 's'}` : `Par ${par} · ${moves} move${moves === 1 ? '' : 's'}`); }
+function changed(){
+  renderBlocks(); paintInfo(); sync();
+  const t = blocks.find(b => b.type === 'target');
+  if (!solved && !Shell.creatorOn() && t && t.r === EXIT && t.c === N - t.len){
+    solved = true; selId = null; renderBlocks(); sync();
+    const el = boardEl.querySelector('.block.target');
+    setTimeout(() => { if (el){ el.style.left = posCSS(N + 1); el.classList.add('leaving'); } }, 120);
+    if (par != null && !Shell.isRevealed()) info(moves <= par ? `Par ${par} · ${moves} moves — on par!` : `Par ${par} · ${moves} moves`);
+    Shell.win({ cells: [...boardEl.querySelectorAll('.block:not(.target)')], custom });
+  } else persist();
+}
+function sync(){ const live = blocks.length && !solved && !Shell.creatorOn() && !animating; Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live }); }
+function persist(){ if (blocks.length && !solved && !Shell.creatorOn()) Shell.save({ blocks, initial, par, moves, custom, hist: hist.toJSON(), hinted: [...hinted] }); }
+
+/* --- dragging --- */
+let dragging = null;
+function startDrag(e, id){
+  if (animating || solved || Shell.isPaused()) return;
+  if (Shell.creatorOn()){ select(id); return; }
+  e.preventDefault();
+  const b = blocks.find(x => x.id === id), el = e.currentTarget, m = metrics(), [lo, hi] = freeRange(b);
+  try { el.setPointerCapture(e.pointerId); } catch {}
+  dragging = { from: posOf(b), start: b.orient === 'H' ? e.clientX : e.clientY };
+  el.classList.add('dragging'); select(id, false);
+  const step = m.cell + m.gap;
+  el.onpointermove = (ev) => {
+    const d = (b.orient === 'H' ? ev.clientX : ev.clientY) - dragging.start;
+    const raw = Math.max(lo - dragging.from, Math.min(hi - dragging.from, d / step));
+    el.style.transform = b.orient === 'H' ? `translateX(${raw * step}px)` : `translateY(${raw * step}px)`;
+  };
+  el.onpointerup = el.onpointercancel = (ev) => {
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    const d = (b.orient === 'H' ? ev.clientX : ev.clientY) - dragging.start;
+    const to = Math.max(lo, Math.min(hi, dragging.from + Math.round(d / step)));
+    el.classList.remove('dragging'); el.style.transform = ''; dragging = null; lastKeyMove = null;
+    commitMove(b, to);
+  };
+}
+function select(id, focus = true){
+  selId = id; renderBlocks();
+  if (id && focus) boardEl.querySelector(`.block[data-id="${id}"]`)?.focus({ preventScroll: true });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('textarea,input') || document.querySelector('dialog[open]') || Shell.isPaused()) return;
+  const b = blocks.find(x => x.id === selId);
+  if (!b || animating) return;
+  const dirs = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+  if (Shell.creatorOn()){
+    let done = true;
+    if (dirs[e.key]) rawMove(b, ...dirs[e.key]);
+    else if (e.key === 'Delete' || e.key === 'Backspace') removeBlock(b);
+    else if (e.key.toLowerCase() === 'l') reshape(b, { len: b.len === 2 ? 3 : 2 });
+    else if (e.key.toLowerCase() === 'r') reshape(b, { orient: b.orient === 'H' ? 'V' : 'H' });
+    else if (e.key === 'Escape') select(null);
+    else done = false;
+    if (done){ e.preventDefault(); creatorChanged(); }
+    return;
+  }
+  if (solved || !dirs[e.key]) return;
+  const [dr, dc] = dirs[e.key];
+  if ((b.orient === 'H' && dr) || (b.orient === 'V' && dc)) return;
+  e.preventDefault();
+  const dir = dr || dc, [lo, hi] = freeRange(b), to = posOf(b) + dir;
+  if (to < lo || to > hi) return;
+  commitMove(b, to, { merge: lastKeyMove && lastKeyMove.id === b.id && lastKeyMove.dir === dir });
+  lastKeyMove = { id: b.id, dir };
+});
+
+function load(bs, p, isCustom = false){
+  runId++;
+  blocks = bs.map(b => ({ ...b })); initial = bs.map(b => ({ ...b }));
+  par = p; moves = 0; solved = false; selId = null; lastKeyMove = null; custom = isCustom; hinted = new Set();
+  hist.clear(); timer.reset(); build(); changed();
+}
+function playSolution(path, done){
+  animating = true; selId = null; sync();
+  let k = 0; const run = runId;
+  const tick = () => {
+    if (run !== runId){ animating = false; sync(); return; }          // the puzzle changed under the replay: stop
+    if (k >= path.length || solved){ animating = false; sync(); done && done(); return; }
+    const { i, to } = path[k++]; commitMove(blocks[i], to);
+    setTimeout(tick, 380);
+  };
+  tick();
+}
+
+/* --- the next puzzle, made in the background while you play (Hard takes ~5 s to make well) ---
+   Kept per difficulty in localStorage, so it survives closing the page. Only ever made in a Worker:
+   if the browser refuses one, New puzzle simply generates as before. */
+const NEXT_KEY = 'puzzles-next-blockage';
+let nextJob = null; // { d, w }
+const readNext = () => { try { const o = JSON.parse(localStorage.getItem(NEXT_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+const writeNext = (o) => { try { localStorage.setItem(NEXT_KEY, JSON.stringify(o)); } catch {} };
+function takeNext(d){
+  const o = readNext(), r = o[d]; if (!r) return null;
+  delete o[d]; writeNext(o);
+  return r && validBlocks(r.blocks) && Number.isInteger(r.moves) ? r : null;
+}
+function prepareNext(d){
+  if (readNext()[d] || (nextJob && nextJob.d === d)) return;
+  if (nextJob){ nextJob.w.terminate(); nextJob = null; }   // only one at a time: the difficulty you are playing
+  let w; try { w = Shell.makeWorker(); } catch { return; }
+  nextJob = { d, w };
+  const done = () => { w.terminate(); if (nextJob && nextJob.w === w) nextJob = null; };
+  w.onmessage = (e) => { done(); const r = e.data.ok && e.data.res; if (r && validBlocks(r.blocks)){ const o = readNext(); o[d] = { blocks: r.blocks, moves: r.moves }; writeNext(o); } };
+  w.onerror = (e) => { e.preventDefault(); done(); };
+  w.postMessage({ id: 1, fn: 'generate', args: [{ difficulty: d }] });
+}
+let prepTimer = null;
+const prepareSoon = (d) => { clearTimeout(prepTimer); prepTimer = setTimeout(() => prepareNext(d), 1500); }; // let the new board settle first
+
+Shell.init({
+  id: 'blockage', title: 'Blockage',
+  creator: 'Build your own layout and see its par',
+  async onNew(d){ runId++; const res = takeNext(d) || await Shell.job('generate', { difficulty: d }); load(res.blocks, res.moves); prepareSoon(d); },
+  onResume(s){ if (!validBlocks(s.blocks) || !validBlocks(s.initial)) throw new Error('unusable save'); blocks = s.blocks; initial = s.initial; par = s.par; moves = s.moves; custom = s.custom; hinted = new Set(s.hinted || []); solved = false; selId = null; build(); hist.load(s.hist); paintInfo(); sync(); prepareSoon(Shell.difficulty()); },
+  hasProgress: () => moves > 0,
+  isSolved: () => solved,
+  onUndo(){ if (animating) return; const s = hist.undo(snap()); if (s){ apply(s); lastKeyMove = null; changed(); } },
+  onRedo(){ if (animating) return; const s = hist.redo(snap()); if (s){ apply(s); lastKeyMove = null; changed(); } },
+  onCheck(){
+    const path = Engine.solve(blocks);
+    if (!path) return toast('Stuck — undo a few moves', 'bad');
+    toast(`${path.length} move${path.length === 1 ? '' : 's'} to go with best play`);
+  },
+  onHint(){
+    const path = Engine.solve(blocks);
+    if (!path) return toast('No way out from here — try Undo', 'bad');
+    lastKeyMove = null; commitMove(blocks[path[0].i], path[0].to, { hint: true });
+  },
+  onReveal(){ const path = Engine.solve(blocks); if (!path) return toast('No way out from here — try Undo', 'bad'); playSolution(path); },
+  onRestart(){ hist.push(snap()); blocks = initial.map(b => ({ ...b })); moves = 0; hinted.clear(); selId = null; changed(); },
+  onCreator(on){
+    selId = null;
+    if (on){ timer.stop(); creatorBase = JSON.stringify(blocks); creatorChanged(); }
+    else { clearTimeout(ct); if (JSON.stringify(blocks) !== creatorBase){ playCustom(); return; } changed(); } // an edited layout is a custom puzzle
+    sync();
+  },
+});
+
+/* --- creator --- */
+function fits(b, except){
+  const g = occ(except);
+  for (let k = 0; k < b.len; k++){ const r = b.orient === 'V' ? b.r + k : b.r, c = b.orient === 'H' ? b.c + k : b.c; if (r < 0 || c < 0 || r >= N || c >= N || g[r][c]) return false; }
+  return true;
+}
+function addBlockAt(r, c){
+  const id = [...ID].find(ch => !blocks.some(b => b.id === ch)); if (!id) return toast('No more block labels', 'bad');
+  for (const cand of [{ orient: 'H', c }, { orient: 'H', c: c - 1 }, { orient: 'V', r }, { orient: 'V', r: r - 1 }]){
+    const b = { id, r, c, len: 2, orient: 'H', type: 'normal', ...cand };
+    if (fits(b)){ blocks.push(b); select(id); creatorChanged(); return; }
+  }
+  toast('No room for a block there', 'bad');
+}
+function rawMove(b, dr, dc){ const t = { ...b, r: b.r + dr, c: b.c + dc }; if (fits(t, b.id)){ b.r = t.r; b.c = t.c; } }
+function reshape(b, change){ if (b.type === 'target' && change.orient) return toast('The red block stays sideways', 'bad'); const t = { ...b, ...change }; if (fits(t, b.id)) Object.assign(b, change); else toast('No room to reshape', 'bad'); }
+function removeBlock(b){ if (b.type === 'target') return toast('The red block stays', 'bad'); blocks = blocks.filter(x => x !== b); selId = null; }
+let ct = null, creatorBase = '';
+function playCustom(){
+  const bs = blocks.map(b => ({ ...b }));
+  if (!validBlocks(bs)){ toast('This layout can’t be played — blocks overlap or leave the board', 'bad'); blocks = JSON.parse(creatorBase); build(); changed(); sync(); return; }
+  const path = Engine.solve(bs); load(bs, path ? path.length : null, true);
+}
+function creatorChanged(){
+  renderBlocks(); clearTimeout(ct);
+  ct = setTimeout(() => {
+    const t = blocks.find(b => b.type === 'target');
+    if (!t || t.r !== EXIT) return info('Creator · keep the red block in the exit row');
+    const path = Engine.solve(blocks);
+    info(path ? `Creator · solvable in ${path.length} move${path.length === 1 ? '' : 's'}` : 'Creator · unsolvable');
+  }, 150);
+}
+$('btnExport').onclick = () => { $('jsonBox').value = JSON.stringify(blocks, null, 2); $('jsonBox').select(); };
+$('btnImport').onclick = () => {
+  try {
+    const d = JSON.parse($('jsonBox').value);
+    if (!Array.isArray(d) || !d.some(b => b.type === 'target')) throw new Error('expects an array of blocks including the target');
+    const bs = d.map(b => ({ id: String(b.id), r: +b.r, c: +b.c, len: +b.len, orient: b.orient === 'V' ? 'V' : 'H', type: b.type === 'target' ? 'target' : 'normal' }));
+    if (!validBlocks(bs)) throw new Error('blocks must be 2 or 3 long, inside the 6×6 board, not overlapping, with unique ids');
+    blocks = bs; selId = null; build(); creatorChanged();
+  } catch (err){ toast('Import failed: ' + err.message, 'bad'); }
+};
+$('btnPlay').onclick = () => { creatorBase = ''; Shell.setCreator(false); }; // leaving creator with a changed base plays the layout as a custom puzzle
+window.addEventListener('resize', () => renderBlocks());
+</script>
+</body>
+</html>

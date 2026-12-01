@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RECON: how it was built · Jon Pinkerton</title>
+<meta name="description" content="How I built RECON, a text-comparison tool for early printed books, with AI coding assistants and a strict rule for checking their work.">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <a class="home" href="../">Jon Pinkerton</a>
+    <nav><a href="../#work">All work</a></nav>
+  </div>
+</header>
+
+<main class="wrap case">
+  <div class="hero" style="padding-bottom:1rem">
+    <p class="kicker">Case study · RECON</p>
+    <h1>Years of comparison work in seconds, without trusting the machine blindly</h1>
+    <p class="lede">For my PhD I needed to compare ten early editions of Christopher Marlowe's poem <em>Hero and Leander</em>, character by character, to see what printers changed each time it was reprinted. No existing tool could do it the way I needed, so I built one with AI coding assistants.</p>
+    <a class="cta" href="../recon-demo/recon.html">Try RECON</a>
+    <a class="cta ghost" href="https://github.com/jdpinkerton/RECON">Source on GitHub</a>
+  </div>
+
+  <dl class="facts">
+    <dt>What it is</dt><dd>A text-comparison tool that runs entirely in the browser</dd>
+    <dt>Built with</dt><dd>OpenAI and Google models inside the Cursor editor; JavaScript</dd>
+    <dt>Used for</dt><dd>Ten editions of <em>Hero and Leander</em>, 1598 onward</dd>
+    <dt>Result</dt><dd>A method that held up at my doctoral defense, March 2026</dd>
+  </dl>
+
+  <h2>The problem</h2>
+  <p>Every time a book was reprinted in the 1500s and 1600s, it changed: a spelling here, a comma there, sometimes a whole line. Those changes tell you how printers worked and how a text drifted over time. Finding them means comparing editions letter by letter. By hand, for ten editions of a long poem, that's years of work.</p>
+  <p>There was a second problem. I had used AI handwriting-and-print recognition (Transkribus) to turn scanned pages into text. That AI makes mistakes too. If I compared two AI transcriptions, how would I know whether a difference was the printer's or the machine's?</p>
+  <p>The existing comparison tools didn't help. Some slowed to a crawl on texts that long. Others "tidied up" old spellings automatically, which threw away exactly what I was trying to measure.</p>
+
+  <h2>What I did</h2>
+  <p>I'm not a trained software engineer. I knew XML and some web basics, and I knew exactly what the tool had to do. So I built it in a loop with AI coding assistants:</p>
+  <ol class="steps">
+    <li><strong>Start small.</strong> A minimal version, tested on short benchmark phrases where I knew the right answer.</li>
+    <li><strong>Ask precisely.</strong> Structured prompts that kept my code separate from my instructions, so the model couldn't confuse them.</li>
+    <li><strong>Review before using.</strong> Nothing the AI wrote went in until I had read it and tested it in a sandbox.</li>
+    <li><strong>Feed the errors back.</strong> Error logs and test results went into the next prompt.</li>
+    <li><strong>Keep the receipts.</strong> Every version was archived, and the full chat logs were kept, so every decision can be traced.</li>
+  </ol>
+  <p>Early on this was one small request at a time. By 2025 the models could take on whole multi-step tasks, and my job shifted from writing each change to supervising: setting the goal, checking at milestones, approving anything that ran commands on my machine.</p>
+
+  <p class="pull">The rule that made it trustworthy: the AI helped build the instrument and audit my writing, but it never got the last word on the evidence.</p>
+
+  <h2>How I checked it</h2>
+  <p>Three safeguards did most of the work.</p>
+  <p><strong>Measure the machine's own mistakes.</strong> I hand-corrected about forty pages to create a "known right" version, then had RECON compare it against the AI transcription of the same pages. The AI got about 99.5% of characters right, and RECON recorded <em>which</em> mistakes it tended to make (confusing the old long-s "ſ" with letters that look like it, for example). From then on, RECON could weigh each difference by how likely it was to be a machine error.</p>
+  <p><strong>Don't fix the data.</strong> Apart from one documented clean-up step for invisible spacing characters, nothing was corrected by hand. If the AI misread something, that misreading stayed in the data and was counted, not quietly erased.</p>
+  <p><strong>A person verifies every claim.</strong> Every difference RECON flagged that mattered to an argument was checked against the scanned page. When I later used AI to check whether my written chapters matched the data, any mismatch was treated as a prompt to go back to the source, never as a finding in itself.</p>
+
+  <h2>What changed</h2>
+  <ul class="steps">
+    <li>Comparisons that would have taken years now run in seconds, across all ten editions.</li>
+    <li>The tool can separate a printer's change from an AI transcription error, which the tools I tried couldn't.</li>
+    <li>It caught mistakes in my own hand-corrected pages. The machine checked me, too.</li>
+    <li>It exports machine-readable data (XML and JSON) that other researchers can reuse, and the whole method is documented step by step.</li>
+  </ul>
+
+  <h2>Why this matters outside a library</h2>
+  <p>Most small businesses won't need to compare old books. But the pattern carries over to any office: let AI do the tedious part, check the result against the real thing (the invoice, the contract, the customer's own email), and write down what worked so it still works next month. That's how I'd approach helping a business owner.</p>
+
+  <h2>Try it</h2>
+  <p>The <a href="../recon-demo/recon.html">demo</a> opens with sixteen lines from the 1600 edition of <em>Hero and Leander</em>, as the AI transcribed them, next to a modern-spelling version I prepared. Press <strong>Compare Texts</strong>. By default RECON already treats the old long-s "ſ" as "s". Tick <strong>u/v Variations</strong> as well and compare again, and many of the differences disappear: they were spelling conventions, not changes to the poem. Untick <strong>Archaic Letters</strong> to see how many differences the long-s alone accounts for.</p>
+</main>
+
+<footer>
+  <div class="wrap"><a href="../">← Back to all work</a> · Full technical account: <em>Marlowe's Playbooks</em>, chapter 4 (PhD dissertation, Université de Lille / University of Kent, 2026).</div>
+</footer>
+</body>
+</html>

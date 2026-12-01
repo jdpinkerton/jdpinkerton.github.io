@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sonar</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .ships{ --n:10; --cell:clamp(27px, calc((100vw - 40px) / (var(--n) + 1)), 46px);
+      display:grid; grid-template-columns:calc(var(--cell) * .9) auto; grid-template-rows:calc(var(--cell) * .9) auto; }
+    .ships .grid{ grid-row:2; grid-column:2; grid-template-columns:repeat(var(--n), var(--cell)); grid-auto-rows:var(--cell); }
+    .ships .clues{ display:grid; gap:1px; padding:2px; }
+    .ships .clues.top{ grid-row:1; grid-column:2; grid-template-columns:repeat(var(--n), var(--cell)); }
+    .ships .clues.left{ grid-row:2; grid-column:1; grid-template-rows:repeat(var(--n), var(--cell)); }
+    .ships .clue{ font-size:calc(var(--cell) * .46); cursor:pointer; }
+    .ships .clue.rel{ text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+    .s{ width:78%; height:78%; background:var(--fg); }
+    .sel .s{ background:var(--sel-fg); }
+    .s.sub{ border-radius:50%; }
+    .s.top{ border-radius:50% 50% 10% 10% / 60% 60% 10% 10%; height:88%; margin-top:12%; }
+    .s.bottom{ border-radius:10% 10% 50% 50% / 10% 10% 60% 60%; height:88%; margin-bottom:12%; }
+    .s.left{ border-radius:50% 10% 10% 50% / 50% 10% 10% 50%; width:88%; margin-left:12%; }
+    .s.right{ border-radius:10% 50% 50% 10% / 10% 50% 50% 10%; width:88%; margin-right:12%; }
+    .s.middle{ width:100%; height:78%; border-radius:0; }
+    .s.middle.v{ width:78%; height:100%; }
+    .s.part{ border-radius:20%; width:62%; height:62%; }
+    .sq.given .s{ background:var(--fg); }
+    .fleet{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; max-width:100%; }
+    .fleet .ship{ display:flex; gap:2px; }
+    .fleet .ship i{ display:block; width:14px; height:14px; background:var(--fg); }
+    .fleet .ship i:first-child{ border-radius:50% 10% 10% 50%; } .fleet .ship i:last-child{ border-radius:10% 50% 50% 10%; }
+    .fleet .ship i:only-child{ border-radius:50%; }
+    .fleet .ship.found i{ background:var(--line); }
+    .fleet .ship.over i{ background:var(--bad); }
+    .creator .ships .clue{ color:var(--muted); outline:1px dashed var(--line); outline-offset:-2px; }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:560px">
+  <main class="stage">
+    <div class="ships" id="board" aria-label="Sonar grid">
+      <div class="clues top" id="cTop"></div><div class="clues left" id="cLeft"></div>
+      <div class="grid" id="grid" role="grid"></div>
+    </div>
+    <div class="fleet" id="fleet" aria-label="Fleet"></div>
+  </main>
+  <div class="io" id="io">
+    <div class="note">Click a square to cycle its given: none → water → single → top / bottom / left / right end → middle. Right-click toggles a ship square (for “Counts from ships”). Click a number to raise it, Shift-click to lower it.</div>
+    <div class="row"><button class="pill" id="btnCounts">Counts from ships</button><button class="pill" id="btnExport">Export JSON</button><button class="pill" id="btnImport">Import JSON</button><button class="pill" id="btnPlay">Play this puzzle</button></div>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<template id="help-body">
+  <p class="sub">Find where the fleet is hidden.</p>
+  <ul>
+    <li>The fleet: one ship of 4 squares, two of 3, three of 2, four of 1.</li>
+    <li>Ships lie horizontally or vertically and never touch each other, not even diagonally.</li>
+    <li>The numbers count ship squares in each row and column. Shaded squares are given: a ship part — its shape shows which end — or open water.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 120 50" aria-label="Example">
+    <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"><path d="M10 10h100v20H10zM30 10v20M50 10v20M70 10v20M90 10v20"/></g>
+    <g fill="currentColor"><path d="M14 20a8 8 0 0 1 8-8h8v16h-8a8 8 0 0 1-8-8z"/><rect x="30" y="12" width="20" height="16"/><path d="M50 12h8a8 8 0 0 1 0 16h-8z"/><circle cx="100" cy="20" r="7"/></g>
+    <circle cx="80" cy="20" r="1.8" fill="currentColor" opacity=".45"/>
+    <text x="60" y="44" font-size="8" fill="currentColor" text-anchor="middle" opacity=".7">a 3-ship, water, a single</text>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Tap a square: ship → water (·) → blank. Right-click or long-press marks water; drag to paint water.</li>
+    <li>Tap a number to fill its line's blanks — with water once satisfied, or with ship when the blanks are exactly what's needed.</li>
+    <li>Keyboard: arrows move, <kbd>Space</kbd> ship, <kbd>X</kbd> water, <kbd>⌫</kbd> erase.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  // Puzzle: {size, rowCounts, colCounts, givens:[{r,c,state}]}
+  // state: 'water' | 'sub' | 'top' | 'bottom' | 'left' | 'right' | 'middle' | 'ship' (legacy: any part)
+  const FLEET = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function shapeAt(len, horiz, k){
+    if (len === 1) return 'sub';
+    if (k === 0) return horiz ? 'left' : 'top';
+    if (k === len - 1) return horiz ? 'right' : 'bottom';
+    return 'middle';
+  }
+  function allPlacements(n, len){
+    const out = [];
+    for (const horiz of len === 1 ? [true] : [true, false])
+      for (let r = 0; r < n - (horiz ? 0 : len - 1); r++)
+        for (let c = 0; c < n - (horiz ? len - 1 : 0); c++){
+          const cells = [], shapes = [];
+          for (let k = 0; k < len; k++){ cells.push((r + (horiz ? 0 : k)) * n + c + (horiz ? k : 0)); shapes.push(shapeAt(len, horiz, k)); }
+          const set = new Set(cells), halo = new Set();
+          for (const i of cells){ const rr = Math.floor(i / n), cc = i % n; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++){ const a = rr + dr, b = cc + dc; if (a >= 0 && b >= 0 && a < n && b < n && !set.has(a * n + b)) halo.add(a * n + b); } }
+          out.push({ r, c, horiz, len, cells, shapes, halo: [...halo] });
+        }
+    return out;
+  }
+
+  /* Count fleets consistent with the clues (up to `limit`), returning the solutions found.
+     Ships are placed largest first; equal-length ships take placements in increasing order so a
+     layout is never counted twice. */
+  function solve(p, limit = 2){
+    const n = p.size, N = n * n;
+    const given = new Array(N).fill(null);
+    for (const g of p.givens || []) given[g.r * n + g.c] = g.state;
+    const isShipGiven = (i) => given[i] && given[i] !== 'water';
+    const byLen = {};
+    for (const len of new Set(FLEET)){
+      byLen[len] = allPlacements(n, len).filter(pl =>
+        pl.cells.every((i, k) => given[i] !== 'water' && (!isShipGiven(i) || given[i] === 'ship' || given[i] === pl.shapes[k])) &&
+        pl.halo.every(i => !isShipGiven(i)) &&
+        (() => { const rc = {}, cc = {}; for (const i of pl.cells){ const r = Math.floor(i / n), c = i % n; rc[r] = (rc[r] || 0) + 1; cc[c] = (cc[c] || 0) + 1; }
+                 return Object.entries(rc).every(([r, v]) => v <= p.rowCounts[r]) && Object.entries(cc).every(([c, v]) => v <= p.colCounts[c]); })());
+    }
+    const shipGivenCells = [];
+    for (let i = 0; i < N; i++) if (isShipGiven(i)) shipGivenCells.push(i);
+    const occ = new Uint8Array(N), block = new Uint16Array(N);
+    const rowCnt = new Int32Array(n), colCnt = new Int32Array(n);
+    const sols = [];
+    const fleet = FLEET.slice().sort((a, b) => b - a);
+    const lineRoom = () => {
+      // every line must still have room for what it needs; free = not occupied, not blocked, not water-given
+      for (let r = 0; r < n; r++){
+        const need = p.rowCounts[r] - rowCnt[r]; if (need === 0) continue;
+        let free = 0; for (let c = 0; c < n; c++){ const i = r * n + c; if (!occ[i] && !block[i] && given[i] !== 'water') free++; }
+        if (free < need) return false;
+      }
+      for (let c = 0; c < n; c++){
+        const need = p.colCounts[c] - colCnt[c]; if (need === 0) continue;
+        let free = 0; for (let r = 0; r < n; r++){ const i = r * n + c; if (!occ[i] && !block[i] && given[i] !== 'water') free++; }
+        if (free < need) return false;
+      }
+      return true;
+    };
+    (function rec(k, minIdx){
+      if (sols.length >= limit) return;
+      if (k === fleet.length){
+        for (let r = 0; r < n; r++) if (rowCnt[r] !== p.rowCounts[r]) return;
+        for (let c = 0; c < n; c++) if (colCnt[c] !== p.colCounts[c]) return;
+        for (const i of shipGivenCells) if (!occ[i]) return;
+        sols.push(Array.from(occ));
+        return;
+      }
+      const len = fleet[k], list = byLen[len];
+      const start = (k > 0 && fleet[k - 1] === len) ? minIdx : 0;
+      for (let j = start; j < list.length; j++){
+        const pl = list[j];
+        let ok = true;
+        for (const i of pl.cells){ if (occ[i] || block[i]){ ok = false; break; } const r = Math.floor(i / n), c = i % n; if (rowCnt[r] >= p.rowCounts[r] || colCnt[c] >= p.colCounts[c]){ ok = false; break; } }
+        if (!ok) continue;
+        // per-line capacity for this ship (several cells may share a row/column)
+        for (const i of pl.cells){ occ[i] = 1; rowCnt[Math.floor(i / n)]++; colCnt[i % n]++; }
+        let fits = true;
+        for (const i of pl.cells){ if (rowCnt[Math.floor(i / n)] > p.rowCounts[Math.floor(i / n)] || colCnt[i % n] > p.colCounts[i % n]) fits = false; }
+        if (fits){
+          for (const i of pl.halo) block[i]++;
+          if (lineRoom()) rec(k + 1, j + 1);
+          for (const i of pl.halo) block[i]--;
+        }
+        for (const i of pl.cells){ occ[i] = 0; rowCnt[Math.floor(i / n)]--; colCnt[i % n]--; }
+        if (sols.length >= limit) return;
+      }
+    })(0, 0);
+    return sols;
+  }
+  const countSolutions = (p, limit = 2) => { const s = solve(p, limit); return { count: s.length, solution: s[0] || null }; };
+
+  // Segment shape of every ship cell in a 0/1 occupancy array.
+  function shapes(occ, n){
+    const out = new Array(n * n).fill(null);
+    const at = (r, c) => r >= 0 && c >= 0 && r < n && c < n && occ[r * n + c];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+      if (!occ[r * n + c]) continue;
+      const U = at(r - 1, c), D = at(r + 1, c), Lf = at(r, c - 1), R = at(r, c + 1);
+      out[r * n + c] = (U && D) || (Lf && R) ? 'middle' : D ? 'top' : U ? 'bottom' : R ? 'left' : Lf ? 'right' : 'sub';
+    }
+    return out;
+  }
+
+  function randomFleet(n){
+    const occ = new Uint8Array(n * n), block = new Uint16Array(n * n);
+    const lists = {}; for (const len of new Set(FLEET)) lists[len] = allPlacements(n, len);
+    const fleet = FLEET.slice().sort((a, b) => b - a);
+    return (function rec(k){
+      if (k === fleet.length) return Array.from(occ);
+      for (const pl of shuffle(lists[fleet[k]].slice())){
+        if (pl.cells.some(i => occ[i] || block[i])) continue;
+        pl.cells.forEach(i => occ[i] = 1); pl.halo.forEach(i => block[i]++);
+        const r = rec(k + 1); if (r) return r;
+        pl.cells.forEach(i => occ[i] = 0); pl.halo.forEach(i => block[i]--);
+      }
+      return null;
+    })(0);
+  }
+
+  /* ---- Human-style grader. Cell states: 0 unknown, 1 ship, 2 water. ----
+     Level 1 rules (what a solver does by eye): givens and their shapes; squares diagonal to a ship are
+     water; row/column counts; finished ships are counted against the fleet, and an unfinished run that
+     can only grow into one remaining ship length is capped. grade(): 1 = those rules finish the grid,
+     2 = also needs one-step what-ifs (try a square, see a contradiction), 3 = beyond that, 0 = impossible. */
+  const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  const END_IN = { top: [1, 0], bottom: [-1, 0], left: [0, 1], right: [0, -1] }; // direction from an end into its ship
+  const NEED = {}; for (const l of FLEET) NEED[l] = (NEED[l] || 0) + 1;
+  const MAXL = Math.max(...FLEET);
+  function propagate(p, st){
+    const n = p.size, inb = (r, c) => r >= 0 && c >= 0 && r < n && c < n;
+    const at = (r, c) => inb(r, c) ? st[r * n + c] : 2;
+    let changed = true;
+    const set = (r, c, v) => { if (!inb(r, c)) return v === 2; const i = r * n + c; if (st[i] === v) return true; if (st[i]) return false; st[i] = v; changed = true; return true; };
+    const givens = p.givens || [];
+    while (changed){
+      changed = false;
+      for (const { r, c, state: s } of givens){
+        if (s === 'water'){ if (!set(r, c, 2)) return false; continue; }
+        if (!set(r, c, 1)) return false;
+        if (s === 'sub'){ for (const [a, b] of ORTH) if (!set(r + a, c + b, 2)) return false; }
+        else if (END_IN[s]){ const [a, b] = END_IN[s]; if (!set(r + a, c + b, 1)) return false; for (const [x, y] of ORTH) if ((x !== a || y !== b) && !set(r + x, c + y, 2)) return false; }
+        else if (s === 'middle'){
+          const vBlocked = at(r - 1, c) === 2 || at(r + 1, c) === 2, hBlocked = at(r, c - 1) === 2 || at(r, c + 1) === 2;
+          if (vBlocked && hBlocked) return false;
+          if (vBlocked || at(r, c - 1) === 1 || at(r, c + 1) === 1){ if (!set(r, c - 1, 1) || !set(r, c + 1, 1)) return false; }
+          if (hBlocked || at(r - 1, c) === 1 || at(r + 1, c) === 1){ if (!set(r - 1, c, 1) || !set(r + 1, c, 1)) return false; }
+        }
+      }
+      for (let i = 0; i < n * n; i++) if (st[i] === 1){ const r = Math.floor(i / n), c = i % n; for (const [a, b] of DIAG) if (!set(r + a, c + b, 2)) return false; }
+      for (let line = 0; line < 2 * n; line++){
+        let ships = 0; const unk = [];
+        for (let k = 0; k < n; k++){ const i = line < n ? line * n + k : k * n + (line - n); if (st[i] === 1) ships++; else if (!st[i]) unk.push(i); }
+        const want = line < n ? p.rowCounts[line] : p.colCounts[line - n];
+        if (ships > want || ships + unk.length < want) return false;
+        if (unk.length && (ships === want || ships + unk.length === want)){ const v = ships === want ? 2 : 1; for (const i of unk) st[i] = v; changed = true; }
+      }
+      // runs of ship squares (orthogonal neighbours are always the same ship once diagonals are water)
+      const runs = [], seen = new Uint8Array(n * n), found = {};
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+        const i = r * n + c; if (st[i] !== 1 || seen[i]) continue;
+        const horiz = at(r, c + 1) === 1, vert = at(r + 1, c) === 1;
+        if (horiz && vert) return false;
+        const [a, b] = horiz ? [0, 1] : [1, 0];
+        let len = 0, rr = r, cc = c; while (at(rr, cc) === 1){ seen[rr * n + cc] = 1; len++; rr += a; cc += b; }
+        if (len > MAXL) return false;
+        const closed = len > 1 ? at(r - a, c - b) === 2 && at(rr, cc) === 2 : ORTH.every(([x, y]) => at(r + x, c + y) === 2);
+        if (closed) found[len] = (found[len] || 0) + 1;
+        else runs.push({ r, c, a, b, len, er: rr, ec: cc });
+      }
+      for (const l in found) if (found[l] > (NEED[l] || 0)) return false;
+      const avail = (l) => (NEED[l] || 0) - (found[l] || 0) > 0;
+      for (const R of runs){
+        let longer = false; for (let l = R.len + 1; l <= MAXL; l++) if (avail(l)) longer = true;
+        if (!longer && !avail(R.len)) return false;
+        if (!longer){ // this run is already a whole ship: close it off
+          if (R.len === 1){ for (const [x, y] of ORTH) if (!set(R.r + x, R.c + y, 2)) return false; }
+          else if (!set(R.r - R.a, R.c - R.b, 2) || !set(R.er, R.ec, 2)) return false;
+        }
+      }
+    }
+    return true;
+  }
+  function grade(p, maxLevel = 2){
+    const n = p.size, st = new Uint8Array(n * n);
+    if (!propagate(p, st)) return { grade: 0, state: st };
+    const done = () => !st.includes(0);
+    if (done()) return { grade: 1, state: st };
+    if (maxLevel < 2) return { grade: 3, state: st };
+    for (let progress = true; progress && !done(); ){
+      progress = false;
+      for (let i = 0; i < n * n && !progress; i++){
+        if (st[i]) continue;
+        for (const v of [1, 2]){
+          const t = st.slice(); t[i] = v;
+          if (!propagate(p, t)){ st[i] = 3 - v; if (!propagate(p, st)) return { grade: 0, state: st }; progress = true; break; }
+        }
+      }
+    }
+    return { grade: done() ? 2 : 3, state: st };
+  }
+
+  /* Generate: random fleet → counts → add revealing givens until unique → strip redundant givens →
+     then grade like a person would: Easy and Medium must fall to direct logic, Hard must need a
+     what-if step (never blind trial and error). Givens are added where the grader is stuck, and Medium
+     strips any it can spare again; Easy keeps a few extra ship parts as footholds. */
+  function generateOnce(n){
+    const truth = randomFleet(n);
+    const sh = shapes(truth, n);
+    const rowCounts = [...Array(n)].map((_, r) => truth.slice(r * n, r * n + n).reduce((a, b) => a + b, 0));
+    const colCounts = [...Array(n)].map((_, c) => truth.filter((v, i) => i % n === c).reduce((a, b) => a + b, 0));
+    const p = { size: n, rowCounts, colCounts, givens: [] };
+    const giveAt = (i) => ({ r: Math.floor(i / n), c: i % n, state: truth[i] ? sh[i] : 'water' });
+    for (let guard = 0; guard < 40; guard++){
+      const sols = solve(p, 2);
+      if (sols.length === 1) break;
+      const other = sols.find(s => s.some((v, i) => v !== truth[i]));
+      const diff = []; other.forEach((v, i) => { if (v !== truth[i]) diff.push(i); });
+      // revealing a ship part is more informative (it shows its shape), so prefer those
+      const shipDiff = diff.filter(i => truth[i]);
+      const pool = shipDiff.length && Math.random() < 0.65 ? shipDiff : diff;
+      p.givens.push(giveAt(pool[Math.floor(Math.random() * pool.length)]));
+    }
+    if (solve(p, 2).length !== 1) return null;
+    for (const g of shuffle(p.givens.slice())){
+      const keep = p.givens; p.givens = keep.filter(x => x !== g);
+      if (solve(p, 2).length !== 1) p.givens = keep;
+    }
+    return { puzzle: p, solution: truth, shapes: sh, giveAt };
+  }
+  const TARGET = { easy: 1, medium: 1, hard: 2 };
+  function fitGrade(g, target){
+    const p = g.puzzle, n = p.size, has = (i) => p.givens.some(x => x.r * n + x.c === i);
+    let gr = grade(p, target);
+    for (let guard = 0; gr.grade > target && guard < 30; guard++){
+      // reveal a square the grader could not settle, preferring ship parts (they also show their shape)
+      const open = [...Array(n * n).keys()].filter(i => !gr.state[i] && !has(i));
+      if (!open.length) return null;
+      const ships = open.filter(i => g.solution[i]);
+      const pool = ships.length && Math.random() < 0.7 ? ships : open;
+      p.givens.push(g.giveAt(pool[Math.floor(Math.random() * pool.length)]));
+      gr = grade(p, target);
+    }
+    if (gr.grade !== target){
+      if (gr.grade !== 1 || target !== 2) return null;
+      return null; // became too easy for Hard: try another fleet
+    }
+    // drop givens that the grade does not need (keeps Medium lean; Hard keeps its what-if)
+    for (const x of shuffle(p.givens.slice())){
+      const keep = p.givens; p.givens = keep.filter(y => y !== x);
+      const t = grade(p, target).grade;
+      if (t !== target || (target === 2 && solve(p, 2).length !== 1)) p.givens = keep;
+    }
+    return g;
+  }
+  function generate(opts = {}){
+    const n = opts.size || 10, diff = opts.difficulty || 'medium', target = TARGET[diff] || 1;
+    const t0 = Date.now();
+    let best = null, fallback = null;
+    while (!best){
+      const g = generateOnce(n);
+      if (!g) continue;
+      if (!fallback) fallback = JSON.parse(JSON.stringify({ puzzle: g.puzzle, solution: g.solution, shapes: g.shapes }));
+      best = fitGrade(g, target);
+      if (!best && Date.now() - t0 > 6000){ best = fallback; best.grade = null; break; } // safety valve: still unique
+    }
+    if (diff === 'easy'){
+      // reveal a few extra ship parts to give a foothold
+      const parts = shuffle([...Array(n * n).keys()].filter(i => best.solution[i] && !best.puzzle.givens.some(g => g.r * n + g.c === i)));
+      for (const i of parts.slice(0, 3)) best.puzzle.givens.push({ r: Math.floor(i / n), c: i % n, state: best.shapes[i] });
+    }
+    best.puzzle.givens.sort((a, b) => a.r - b.r || a.c - b.c);
+    if (best.grade !== null) best.grade = grade(best.puzzle, 2).grade;
+    delete best.giveAt;
+    return best;
+  }
+
+  return { FLEET, solve, countSolutions, shapes, generate, grade, propagate };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+let P = null, SOL = null, G = [], cur = [0, 0], solved = false, custom = false, label = '';
+let checked = new Set(), revealedCells = new Set(), givens = new Map();
+const hist = new Shell.History(sync);
+const gridEl = $('grid');
+const GIVEN_CYCLE = [null, 'water', 'sub', 'top', 'bottom', 'left', 'right', 'middle'];
+const SHAPES = new Set(['sub', 'top', 'bottom', 'left', 'right', 'middle']); // the only given states that draw themselves
+const inb = (r, c) => r >= 0 && c >= 0 && r < P.size && c < P.size;
+const givenAt = (r, c) => givens.get(r + ',' + c) || null;
+const indexGivens = () => { givens = new Map((P.givens || []).map(g => [g.r + ',' + g.c, g.state])); };
+function val(r, c){ const g = givenAt(r, c); if (g) return g === 'water' ? 'water' : 'ship'; return G[r][c]; }
+const snap = () => ({ G: G.map(r => r.slice()), rev: [...revealedCells] });
+const apply = (s) => { G = s.G; revealedCells = new Set(s.rev || []); };
+
+function build(){
+  const n = P.size;
+  $('board').style.setProperty('--n', n);
+  gridEl.innerHTML = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const d = document.createElement('div'); d.className = 'sq'; d.dataset.r = r; d.dataset.c = c; d.setAttribute('role', 'gridcell'); gridEl.appendChild(d); }
+  for (const [id, k] of [['cTop', 'col'], ['cLeft', 'row']]){
+    const box = $(id); box.innerHTML = '';
+    for (let i = 0; i < n; i++){ const d = document.createElement('div'); d.className = 'clue'; d.dataset.k = k; d.dataset.i = i; d.addEventListener('click', (e) => clueClick(k, i, e.shiftKey)); box.appendChild(d); }
+  }
+}
+const cell = (r, c) => gridEl.children[r * P.size + c];
+
+/* --- input --- */
+const NEXT = { '': 'ship', ship: 'water', water: '' };
+let paintV = null, painted = [];
+Shell.cellInput(gridEl, '.sq', {
+  tap(el, secondary){
+    const r = +el.dataset.r, c = +el.dataset.c;
+    if (Shell.creatorOn()){ secondary ? (G[r][c] = G[r][c] === 'ship' ? '' : 'ship', paint()) : cycleGiven(r, c); return; }
+    cur = [r, c];
+    if (givenAt(r, c)){ paint(); return; }
+    set([[r, c]], secondary ? (G[r][c] === 'water' ? '' : 'water') : NEXT[G[r][c]]);
+  },
+  dragStart(el){
+    if (Shell.creatorOn() || solved) return false;
+    const r = +el.dataset.r, c = +el.dataset.c;
+    paintV = G[r][c] === 'water' ? '' : 'water';
+    hist.push(snap()); painted = []; paintOne(r, c); return true;
+  },
+  dragOver(el){ paintOne(+el.dataset.r, +el.dataset.c); },
+  dragEnd(){ Shell.ensureRunning(); changed(painted); },
+});
+function paintOne(r, c){
+  if (givenAt(r, c) || G[r][c] === 'ship' || G[r][c] === paintV) return;
+  G[r][c] = paintV; checked.delete(r + ',' + c); revealedCells.delete(r + ',' + c); painted.push([r, c]); cur = [r, c]; paint();
+}
+function set(cells, v){
+  cells = cells.filter(([r, c]) => !givenAt(r, c) && G[r][c] !== v);
+  if (solved || !cells.length){ paint(); return; }
+  hist.push(snap());
+  cells.forEach(([r, c]) => { G[r][c] = v; checked.delete(r + ',' + c); revealedCells.delete(r + ',' + c); });
+  Shell.ensureRunning(); changed(cells);
+}
+const lineCells = (k, i) => [...Array(P.size)].map((_, j) => k === 'row' ? [i, j] : [j, i]);
+function clueClick(k, i, shift){
+  const arr = k === 'row' ? P.rowCounts : P.colCounts;
+  if (Shell.creatorOn()){ arr[i] = (arr[i] + (shift ? -1 : 1) + P.size + 1) % (P.size + 1); SOL = null; paint(); creatorCheck(); return; }
+  if (solved) return;
+  const cells = lineCells(k, i), ships = cells.filter(([r, c]) => val(r, c) === 'ship').length;
+  const open = cells.filter(([r, c]) => val(r, c) === '');
+  if (!open.length) return;
+  if (ships === arr[i]) set(open, 'water');
+  else if (ships + open.length === arr[i]) set(open, 'ship');
+  else toast(`This line needs ${arr[i] - ships} more ship square${arr[i] - ships === 1 ? '' : 's'}`);
+}
+document.addEventListener('keydown', (e) => {
+  if (!P || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('textarea,input') || document.querySelector('dialog[open]') || Shell.isPaused()) return;
+  const n = P.size; let [r, c] = cur;
+  const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (mv){ e.preventDefault(); cur = [(r + mv[0] + n) % n, (c + mv[1] + n) % n]; paint(); return; }
+  const k = e.key.toLowerCase();
+  if ((k === ' ' || k === 'enter') && Shell.onControl(e)) return;
+  if (k === ' ' || k === 's' || k === 'enter'){ e.preventDefault(); set([[r, c]], G[r][c] === 'ship' ? '' : 'ship'); }
+  else if (k === 'x' || k === '.' || k === 'w'){ e.preventDefault(); set([[r, c]], G[r][c] === 'water' ? '' : 'water'); }
+  else if (k === 'backspace' || k === 'delete'){ e.preventDefault(); set([[r, c]], ''); }
+});
+
+/* --- reading the board --- */
+function shapeFor(r, c){
+  const g = givenAt(r, c); if (g && SHAPES.has(g)) return g;
+  const S = (a, b) => inb(a, b) && val(a, b) === 'ship';
+  const closed = (a, b) => !inb(a, b) || val(a, b) === 'water';
+  const U = S(r - 1, c), D = S(r + 1, c), L = S(r, c - 1), R = S(r, c + 1);
+  if (U && D) return 'middle v'; if (L && R) return 'middle';
+  if (D) return closed(r - 1, c) ? 'top' : 'middle v';
+  if (U) return closed(r + 1, c) ? 'bottom' : 'middle v';
+  if (R) return closed(r, c - 1) ? 'left' : 'middle';
+  if (L) return closed(r, c + 1) ? 'right' : 'middle';
+  return [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].every(([a, b]) => closed(a, b)) ? 'sub' : 'part';
+}
+function analyse(){
+  const n = P.size, clash = new Set(), clue = {}, found = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    if (val(r, c) !== 'ship') continue;
+    for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) if (inb(r + dr, c + dc) && val(r + dr, c + dc) === 'ship'){ clash.add(r + ',' + c); clash.add((r + dr) + ',' + (c + dc)); }
+    const h = (inb(r, c - 1) && val(r, c - 1) === 'ship') || (inb(r, c + 1) && val(r, c + 1) === 'ship');
+    const v = (inb(r - 1, c) && val(r - 1, c) === 'ship') || (inb(r + 1, c) && val(r + 1, c) === 'ship');
+    if (h && v) clash.add(r + ',' + c);
+  }
+  const seen = new Set();
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    if (val(r, c) !== 'ship' || seen.has(r + ',' + c)) continue;
+    const comp = [], st = [[r, c]];
+    while (st.length){ const [a, b] = st.pop(); const k = a + ',' + b; if (seen.has(k) || !inb(a, b) || val(a, b) !== 'ship') continue; seen.add(k); comp.push([a, b]); st.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+    if (comp.length > 4) comp.forEach(([a, b]) => clash.add(a + ',' + b));
+    const closedAll = comp.every(([a, b]) => [[a - 1, b], [a + 1, b], [a, b - 1], [a, b + 1]].every(([x, y]) => !inb(x, y) || val(x, y) !== ''));
+    const straight = comp.every(([a]) => a === comp[0][0]) || comp.every(([, b]) => b === comp[0][1]);
+    if (closedAll && straight && comp.length <= 4) found[comp.length]++;
+  }
+  for (const k of ['row', 'col']) for (let i = 0; i < n; i++){
+    const cells = lineCells(k, i), want = (k === 'row' ? P.rowCounts : P.colCounts)[i];
+    const ships = cells.filter(([r, c]) => val(r, c) === 'ship').length, open = cells.filter(([r, c]) => val(r, c) === '').length;
+    clue[k + i] = ships > want || ships + open < want ? 'over' : ships === want ? 'done' : '';
+  }
+  return { clash, clue, found };
+}
+function paintFleet(found){
+  const need = { 4: 1, 3: 2, 2: 3, 1: 4 };
+  let html = '';
+  for (const len of [4, 3, 2, 1]) for (let k = 0; k < need[len]; k++){
+    const cls = solved || found[len] > need[len] ? (solved ? 'found' : 'over') : k < found[len] ? 'found' : '';
+    html += `<span class="ship ${cls}" title="${len}-square ship">${'<i></i>'.repeat(len)}</span>`;
+  }
+  $('fleet').innerHTML = html;
+}
+function complete(){
+  const n = P.size, occ = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) occ.push(val(r, c) === 'ship' ? 1 : 0);
+  if (SOL) return occ.every((v, i) => v === SOL[i]);
+  return Engine.solve({ ...P, givens: occ.map((v, i) => ({ r: Math.floor(i / n), c: i % n, state: v ? 'ship' : 'water' })) }, 1).length === 1;
+}
+function wrongAt(r, c){ if (!SOL || givenAt(r, c) || !G[r][c]) return false; return (G[r][c] === 'ship') !== (SOL[r * P.size + c] === 1); }
+
+function paint(){
+  const n = P.size, creator = Shell.creatorOn();
+  const { clash, clue, found } = creator ? { clash: new Set(), clue: {}, found: { 1: 0, 2: 0, 3: 0, 4: 0 } } : analyse();
+  const auto = Shell.settings.autocheck && !creator, showSel = !solved && !creator;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    const el = cell(r, c), v = val(r, c), key = r + ',' + c, g = givenAt(r, c);
+    const wrong = !solved && (checked.has(key) || (auto && wrongAt(r, c)));
+    el.className = 'sq' + (g ? ' given' : '') + (v === 'water' ? ' mark-dot' : '')
+      + (showSel && r === cur[0] && c === cur[1] ? ' sel' : showSel && (r === cur[0] || c === cur[1]) ? ' rel' : '')
+      + (clash.has(key) && !solved ? ' conflict' : '') + (wrong ? ' wrong' : '') + (revealedCells.has(key) ? ' revealed' : '');
+    el.innerHTML = (v === 'ship' ? `<span class="s ${shapeFor(r, c)}"></span>` : '') + (wrong ? '<span class="slash"></span>' : '') + (revealedCells.has(key) ? '<span class="tri"></span>' : '');
+    el.setAttribute('aria-label', `Row ${r + 1} column ${c + 1}: ${v || 'blank'}${g ? ' (given)' : ''}`);
+  }
+  document.querySelectorAll('.ships .clue').forEach(el => {
+    const k = el.dataset.k, i = +el.dataset.i;
+    el.textContent = (k === 'row' ? P.rowCounts : P.colCounts)[i];
+    el.className = 'clue' + (solved || clue[k + i] === 'done' ? ' done' : clue[k + i] === 'over' ? ' over' : '')
+      + (showSel && ((k === 'row' && i === cur[0]) || (k === 'col' && i === cur[1])) ? ' rel' : '');
+  });
+  paintFleet(found);
+}
+function changed(cells = []){
+  paint();
+  cells.slice(0, 12).forEach(([r, c]) => { const el = cell(r, c); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); });
+  sync();
+  if (!solved && complete()){
+    solved = true;
+    G = G.map((row, r) => row.map((v, c) => (!givenAt(r, c) && v === '') ? 'water' : v));
+    paint(); sync(); Shell.win({ cells: gridEl.children, custom });
+  } else persist();
+}
+function sync(){
+  const live = !!P && !solved && !Shell.creatorOn();
+  Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live });
+}
+function persist(){ if (P && !solved && !Shell.creatorOn()) Shell.save({ P, SOL, G, cur, hist: hist.toJSON(), rev: [...revealedCells], custom, label }); }
+function load(p, sol, lbl, isCustom = false){
+  P = p; SOL = sol || null; custom = isCustom; label = lbl; indexGivens();
+  G = [...Array(P.size)].map(() => Array(P.size).fill(''));
+  cur = [0, 0]; solved = false; checked = new Set(); revealedCells = new Set();
+  hist.clear(); timer.reset(); build(); paint(); sync(); info(label); persist();
+}
+function ensureSolution(){
+  if (SOL) return SOL;
+  const s = Engine.solve(P, 2); if (s.length === 1) SOL = s[0];
+  return s.length === 1 ? SOL : null;
+}
+
+Shell.init({
+  id: 'ships', title: 'Sonar',
+  creator: 'Edit givens and counts, and test for a unique solution',
+  async onNew(d){
+    const res = await Shell.job('generate', { difficulty: d });
+    load(res.puzzle, res.solution, `${res.puzzle.givens.length} given${res.puzzle.givens.length === 1 ? '' : 's'}`);
+  },
+  onResume(s){ P = s.P; SOL = s.SOL; custom = s.custom; label = s.label; G = s.G; cur = s.cur || [0, 0]; revealedCells = new Set(s.rev || []); indexGivens(); solved = false; checked = new Set(); build(); hist.load(s.hist); paint(); sync(); },
+  hasProgress: () => !!P && G.some(row => row.some(v => v)),
+  isSolved: () => solved,
+  onUndo(){ const s = hist.undo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onRedo(){ const s = hist.redo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onCheck(){
+    if (!ensureSolution()) return toast('No unique solution to check against', 'bad');
+    const n = P.size; checked = new Set();
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (wrongAt(r, c)) checked.add(r + ',' + c);
+    paint(); toast(checked.size ? `${checked.size} mark${checked.size > 1 ? 's are' : ' is'} wrong` : 'Everything so far is right', checked.size ? 'bad' : '');
+  },
+  onHint(){
+    const sol = ensureSolution(); if (!sol) return toast('No unique solution', 'bad');
+    const n = P.size, wrong = [], open = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ if (wrongAt(r, c)) wrong.push(r + ',' + c); else if (val(r, c) === '') open.push([r, c]); }
+    if (wrong.length){ checked = new Set(wrong); paint(); return toast(`Fix ${wrong.length === 1 ? 'the marked square' : `the ${wrong.length} marked squares`} first`, 'bad'); }
+    const ships = open.filter(([r, c]) => sol[r * n + c]); const pool = ships.length ? ships : open;
+    if (!pool.length) return;
+    const [r, c] = pool[Math.floor(Math.random() * pool.length)];
+    hist.push(snap()); G[r][c] = sol[r * n + c] ? 'ship' : 'water'; revealedCells.add(r + ',' + c); cur = [r, c];
+    Shell.ensureRunning(); changed([[r, c]]);
+  },
+  onReveal(){
+    const sol = ensureSolution(); if (!sol) return toast('No unique solution', 'bad');
+    hist.push(snap()); const n = P.size;
+    G = G.map((row, r) => row.map((v, c) => { if (givenAt(r, c)) return ''; const want = sol[r * n + c] ? 'ship' : 'water'; if (want === 'ship' && v !== 'ship') revealedCells.add(r + ',' + c); return want; }));
+    checked.clear(); changed();
+  },
+  onRestart(){ hist.push(snap()); G = G.map(row => row.map(() => '')); checked.clear(); revealedCells.clear(); changed(); },
+  onSettings(){ if (P) paint(); },
+  onCreator(on){
+    if (on){ timer.stop(); creatorBase = JSON.stringify(P); creatorG = JSON.stringify(G); creatorCheck(); }
+    else {
+      clearTimeout(ct);
+      if (JSON.stringify(P) !== creatorBase){ load(JSON.parse(JSON.stringify(P)), null, 'Custom puzzle', true); return; } // an edited puzzle is a custom puzzle
+      G = JSON.parse(creatorG); info(label);                                                                             // drop creator scribbles
+    }
+    paint(); sync();
+  },
+});
+
+/* --- creator --- */
+let ct = null, creatorBase = '', creatorG = '[]';
+function cycleGiven(r, c){
+  const curG = givenAt(r, c), next = GIVEN_CYCLE[(GIVEN_CYCLE.indexOf(curG) + 1) % GIVEN_CYCLE.length];
+  P.givens = (P.givens || []).filter(g => !(g.r === r && g.c === c));
+  if (next) P.givens.push({ r, c, state: next });
+  indexGivens(); SOL = null; paint(); creatorCheck();
+}
+function creatorCheck(){
+  clearTimeout(ct);
+  ct = setTimeout(() => {
+    const total = Engine.FLEET.reduce((a, b) => a + b, 0);
+    const sr = P.rowCounts.reduce((a, b) => a + b, 0), sc = P.colCounts.reduce((a, b) => a + b, 0);
+    if (sr !== total || sc !== total) return info(`Creator · counts must each total ${total} (rows ${sr}, columns ${sc})`);
+    const s = Engine.solve(P, 2);
+    if (!s.length) info('Creator · no solution');
+    else if (s.length > 1) info('Creator · more than one solution — add givens');
+    else { SOL = s[0]; info(`Creator · unique · ${P.givens.length} givens`); }
+  }, 150);
+}
+$('btnCounts').onclick = () => {
+  const n = P.size;
+  P.rowCounts = [...Array(n)].map((_, r) => [...Array(n)].filter((_, c) => val(r, c) === 'ship').length);
+  P.colCounts = [...Array(n)].map((_, c) => [...Array(n)].filter((_, r) => val(r, c) === 'ship').length);
+  SOL = null; paint(); creatorCheck();
+};
+$('btnExport').onclick = () => { $('jsonBox').value = JSON.stringify({ size: P.size, rowCounts: P.rowCounts, colCounts: P.colCounts, givens: P.givens }, null, 2); $('jsonBox').select(); };
+$('btnImport').onclick = () => {
+  try {
+    const o = JSON.parse($('jsonBox').value);
+    if (typeof o.size !== 'number' || !o.rowCounts || !o.colCounts) throw new Error('needs size, rowCounts and colCounts');
+    const n = o.size; if (!Number.isInteger(n) || n < 7 || n > 12) throw new Error('size must be a whole number from 7 to 12');
+    const fix = (a) => [...Array(n)].map((_, i) => { const v = Math.round(+(a?.[i] ?? 0)); return v >= 0 && v <= n ? v : 0; });
+    const givens = (Array.isArray(o.givens) ? o.givens : []).map(g => ({ r: +g?.r, c: +g?.c, state: g?.state === 'water' || SHAPES.has(g?.state) ? g.state : 'ship' })); // unknown states read as "some ship part" (the old format)
+    if (givens.some(g => !Number.isInteger(g.r) || !Number.isInteger(g.c) || g.r < 0 || g.c < 0 || g.r >= n || g.c >= n)) throw new Error('a given lies outside the grid');
+    P = { size: n, rowCounts: fix(o.rowCounts), colCounts: fix(o.colCounts), givens };
+    indexGivens(); SOL = null; G = [...Array(n)].map(() => Array(n).fill('')); build(); paint(); creatorCheck();
+  } catch (err){ toast('Import failed: ' + err.message, 'bad'); }
+};
+$('btnPlay').onclick = () => { const p = JSON.parse(JSON.stringify(P)); Shell.setCreator(false); load(p, null, 'Custom puzzle', true); };
+</script>
+</body>
+</html>

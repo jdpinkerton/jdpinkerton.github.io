@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Puzzle Shelf</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong::before{ }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .bar{ grid-template-columns:44px 1fr 44px; }
+    .hero{ text-align:center; padding:26px 16px 8px; }
+    .hero .date{ font-weight:700; font-size:15px; }
+    .hero p{ color:var(--muted); margin:6px auto 0; max-width:46ch; font-size:15px; line-height:1.45; }
+    .shelf{ display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:14px; padding:20px 0 30px; }
+    .tile{ display:flex; flex-direction:column; border:1px solid var(--line); border-radius:10px; overflow:hidden; text-decoration:none; color:var(--fg);
+      transition:transform .15s, box-shadow .15s; background:var(--bg); }
+    .tile:hover{ transform:translateY(-2px); box-shadow:var(--shadow); }
+    .tile .art{ height:104px; display:grid; place-items:center; background:var(--c); }
+    .tile .art svg{ width:60px; height:60px; color:#121212; }
+    .tile .body{ padding:12px 14px 14px; display:grid; gap:4px; }
+    .tile h2{ margin:0; font-size:1.1rem; font-weight:800; }
+    .tile p{ margin:0; font-size:13.5px; color:var(--muted); line-height:1.4; }
+    .tile .state{ margin-top:6px; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px; }
+    .tile .state::before{ content:''; width:8px; height:8px; border-radius:50%; background:var(--line); }
+    .tile .state.prog::before{ background:var(--sel); }
+    .tile .state.done::before{ background:var(--good); }
+    .foot{ text-align:center; color:var(--muted); font-size:12.5px; padding-bottom:30px; }
+  </style>
+</head>
+<body>
+<header class="bar"><span></span><h1>Puzzle Shelf</h1>
+  <button class="ibtn" id="btnTheme" aria-label="Switch theme" title="Switch theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button></header>
+<div class="wrap" style="--w:900px">
+  <div class="hero"><div class="date" id="date"></div><p>Logic puzzles in the spirit of the pocket brain-game books, plus a sliding-block game. Each one is made fresh, proven to have exactly one answer, and graded for difficulty.</p></div>
+  <div class="shelf" id="shelf"></div>
+  <div class="foot">Progress and stats are kept in this browser.</div>
+</div>
+<script>
+const G = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const PUZZLES = [
+  { id: 'abc', file: 'abc-123.html', name: 'ABC, 123', c: '#8fb8ea', blurb: 'Place A, B and C once per row and column; the edge letters say which comes first.',
+    art: G('<rect x="8" y="8" width="48" height="48"/><path d="M8 24h48M8 40h48M24 8v48M40 8v48"/><text x="12" y="21" font-size="12" font-weight="800" fill="currentColor" stroke="none">A</text><text x="44" y="37" font-size="12" font-weight="800" fill="currentColor" stroke="none">B</text><text x="28" y="53" font-size="12" font-weight="800" fill="currentColor" stroke="none">C</text>') },
+  { id: 'circular', file: 'alternator.html', name: 'Alternator', c: '#c3a6e3', blurb: 'One loop through every square, turning alternately in and out of circles.',
+    art: G('<path d="M12 12h40v40H32V32H12z"/><circle cx="12" cy="12" r="5" fill="currentColor"/><circle cx="52" cy="12" r="5" fill="#c3a6e3"/><circle cx="52" cy="52" r="5" fill="currentColor"/><circle cx="32" cy="52" r="5" fill="#c3a6e3"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="12" cy="32" r="5" fill="#c3a6e3"/>') },
+  { id: 'campsites', file: 'campsites.html', name: 'Campsites', c: '#8ccf8e', blurb: 'Pitch a tent beside every tree. Tents never touch; the numbers count them.',
+    art: G('<path d="M22 10l10 16h-6l8 12H10l8-12h-6z" fill="currentColor"/><path d="M19 38v8"/><path d="M46 28l12 20H34z"/>') },
+  { id: 'oneway', file: 'errands.html', name: 'Errands', c: '#ead27a', blurb: 'Drive from parking to parking past every shop, obeying the one-way streets.',
+    art: G('<path d="M12 50V30h20V12h20" stroke-width="5"/><rect x="27" y="25" width="10" height="10" fill="currentColor"/><circle cx="12" cy="50" r="6" fill="#ead27a"/><circle cx="52" cy="12" r="6" fill="#ead27a"/>') },
+  { id: 'interval', file: 'interval.html', name: 'Interval', c: '#f2b37c', blurb: 'Write 1 to 9 in the circles so that joined circles differ by at least 3.',
+    art: G('<path d="M16 16 46 46M46 16 30 48"/><circle cx="16" cy="16" r="8" fill="#f2b37c"/><circle cx="46" cy="46" r="8" fill="#f2b37c"/><circle cx="46" cy="16" r="8" fill="#f2b37c"/><circle cx="30" cy="48" r="7" fill="#f2b37c"/>') },
+  { id: 'ships', file: 'sonar.html', name: 'Sonar', c: '#82c7c2', blurb: 'Hide a ten-ship fleet using the row and column counts. Ships never touch.',
+    art: G('<path d="M10 20a6 6 0 0 1 6-6h26a6 6 0 0 1 0 12H16a6 6 0 0 1-6-6z" fill="currentColor"/><circle cx="48" cy="44" r="6" fill="currentColor"/><path d="M12 44h20"/>') },
+  { id: 'synapse', file: 'synapse.html', name: 'Synapse', c: '#ee9fae', blurb: 'Run a line from each number to an outlet through exactly that many squares.',
+    art: G('<path d="M16 16v18h28v14" stroke-width="5"/><circle cx="16" cy="16" r="9" fill="#ee9fae"/><text x="12.5" y="21" font-size="13" font-weight="800" fill="currentColor" stroke="none">3</text><circle cx="44" cy="48" r="8" fill="#ee9fae"/><circle cx="44" cy="48" r="3"/>') },
+  { id: 'blockage', file: 'blockage.html', name: 'Blockage', c: '#d9d3c7', blurb: 'Slide blocks aside to drive the red one out — and try to match par.',
+    art: `<svg viewBox="0 0 64 64"><rect x="8" y="26" width="26" height="12" rx="3" fill="#d0312d"/><rect x="40" y="8" width="12" height="30" rx="3" fill="#121212" opacity=".75"/><rect x="10" y="44" width="40" height="12" rx="3" fill="#121212" opacity=".45"/><path d="M58 26v12" stroke="#d0312d" stroke-width="3"/></svg>` },
+];
+const get = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const renderShelf = () => document.getElementById('shelf').innerHTML = PUZZLES.map(p => {
+  const save = get('puzzles-save-' + p.id), stats = get('puzzles-stats-' + p.id) || {};
+  const solved = Object.values(stats).reduce((a, d) => a + (d.n || 0), 0);
+  let state = '<span class="state">Play</span>';
+  if (save) state = `<span class="state prog">In progress · ${save.diff ? save.diff[0].toUpperCase() + save.diff.slice(1) : ''} · ${fmt(save.ms || 0)}</span>`;
+  else if (solved) state = `<span class="state done">Solved ${solved} puzzle${solved === 1 ? '' : 's'}</span>`;
+  return `<a class="tile" href="${p.file}" style="--c:${p.c}"><div class="art">${p.art}</div><div class="body"><h2>${p.name}</h2><p>${p.blurb}</p>${state}</div></a>`;
+}).join('');
+renderShelf();
+window.addEventListener('pageshow', (e) => { if (e.persisted) renderShelf(); }); // coming Back from a puzzle: show its fresh state
+document.getElementById('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+// theme: cycles system → light → dark, shared with every puzzle's Settings
+const btn = document.getElementById('btnTheme');
+btn.onclick = () => {
+  let s = {}; try { s = JSON.parse(localStorage.getItem('puzzles-settings') || '{}'); } catch {}
+  const order = ['system', 'light', 'dark'], next = order[(order.indexOf(s.theme || 'system') + 1) % 3];
+  s.theme = next; try { localStorage.setItem('puzzles-settings', JSON.stringify(s)); } catch {}
+  if (next === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = next;
+  btn.title = `Theme: ${next}`;
+};
+</script>
+</body>
+</html>

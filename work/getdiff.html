@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>getdiff: how it was built · Jon Pinkerton</title>
+<meta name="description" content="How I built getdiff, a privacy tool that runs entirely in the browser, by directing several AI coding agents under one shared set of rules.">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <a class="home" href="../">Jon Pinkerton</a>
+    <nav><a href="../#work">All work</a></nav>
+  </div>
+</header>
+
+<main class="wrap case">
+  <div class="hero" style="padding-bottom:1rem">
+    <p class="kicker">Case study · getdiff</p>
+    <h1>A privacy tool that has to prove its own privacy claims</h1>
+    <p class="lede">Platforms like TikTok and YouTube will hand you a data export of what they say they know about you. Their feeds, meanwhile, are constantly guessing at more. getdiff puts the two side by side, like a <code>git diff</code> for your profile, without sending your data anywhere.</p>
+    <a class="cta" href="../getdiff/?tour">Take the 60-second tour</a>
+    <a class="cta ghost" href="https://github.com/jdpinkerton/getdiff">Source on GitHub</a>
+  </div>
+
+  <figure class="shot"><img src="../assets/getdiff-dashboard.png" alt="getdiff dashboard with a simulated feed and the profile it builds" loading="lazy"></figure>
+
+  <dl class="facts">
+    <dt>What it is</dt><dd>A web app plus a Chrome extension; everything runs in your browser</dd>
+    <dt>AI inside it</dt><dd>On-device models (Chrome's built-in Gemini Nano, or small open models via WebGPU), with a no-AI fallback</dd>
+    <dt>Built with</dt><dd>Several AI coding agents (Google, Anthropic, OpenAI) working from one shared rules file</dd>
+    <dt>Checked by</dt><dd>47 unit tests and 87 automated browser checks, all using synthetic data</dd>
+  </dl>
+
+  <h2>The problem</h2>
+  <p>A tool that audits surveillance can't ask you to trust yet another server with your data. So the hard requirement was that nothing leaves your device: parsing the export, storing results, and running the AI all have to happen in the browser. It also had to be easy to try: someone visiting the site shouldn't have to install anything or upload anything personal to see how it works.</p>
+
+  <h2>What I did</h2>
+  <p>I wrote the brief and the rules, and directed AI coding agents from three companies to build it in stages. They all worked from one shared instruction file that set the non-negotiables: no backend, no telemetry, no API keys, and a demo mode that works with made-up data. Each stage ended with a written progress record, so whichever agent picked up next knew where things stood.</p>
+  <p>I used the agents against each other too. One pass had an agent audit the app's privacy claims against what the code actually guarantees, and every claim that overstated things was rewritten. Where the app can't prove something (for example, what happens inside background workers on hosts that don't send security headers), it now says so on screen.</p>
+
+  <p class="pull">If a tool tells people their data is safe, the claim has to be something they can check.</p>
+
+  <h2>What it does now</h2>
+  <ul class="steps">
+    <li>Reads real TikTok and Google data exports inside the browser and shows what the platform says it inferred about you.</li>
+    <li>Watches your feed (through the extension) or a simulated feed (in the demo) and builds the profile the algorithm seems to be targeting.</li>
+    <li>Shows the difference between the two, line by line.</li>
+    <li>Includes a network inspector and an "airgap probe" that tries to send data out three different ways, so you can watch all three get blocked.</li>
+  </ul>
+
+  <h2>Why this matters for a small business</h2>
+  <p>The first question most owners ask about AI is "where does my data go?" Building getdiff taught me how to answer that honestly: which tools keep data on your own machine, what a privacy promise actually covers, and how to check it instead of taking it on faith.</p>
+</main>
+
+<footer>
+  <div class="wrap"><a href="../">← Back to all work</a></div>
+</footer>
+</body>
+</html>

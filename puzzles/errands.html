@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Errands</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .board{ width:min(380px, calc(100vw - 40px)); touch-action:none; user-select:none; -webkit-user-select:none; }
+    .board svg{ width:100%; height:auto; display:block; }
+    .frame-r{ fill:var(--bg); stroke:var(--frame); stroke-width:2; }
+    .street{ stroke:color-mix(in srgb,var(--fg) 13%,var(--bg)); stroke-width:16; stroke-linecap:square; }
+    .joint{ fill:color-mix(in srgb,var(--fg) 13%,var(--bg)); }
+    .arrow{ fill:var(--fg); }
+    .route{ fill:none; stroke:var(--fg); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+    .route-bad{ fill:none; stroke:var(--bad); stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+    .solved .route{ stroke:var(--good); }
+    .shop{ fill:var(--fg); }
+    .pk circle{ fill:var(--bg); stroke:var(--fg); stroke-width:1.8; }
+    .pk text{ font:800 11px var(--font); fill:var(--fg); text-anchor:middle; dominant-baseline:central; pointer-events:none; }
+    .head{ fill:var(--sel); stroke:var(--fg); stroke-width:1.5; pointer-events:none; }
+    .next{ fill:var(--rel); opacity:.9; pointer-events:none; }
+    .hit{ fill:transparent; cursor:pointer; }
+    .kring{ fill:none; stroke:var(--sel); stroke-width:3.5; pointer-events:none; }
+    .ripple-svg{ animation:svgRipple .5s ease both; animation-delay:var(--d,0ms); transform-box:fill-box; transform-origin:center; }
+    @keyframes svgRipple{ 40%{ transform:scale(1.35); } }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:520px">
+  <main class="stage">
+    <div class="board" id="board"><svg id="svg" aria-label="Street map"></svg></div>
+  </main>
+</div>
+
+<template id="help-body">
+  <p class="sub">Plan the shopping trip.</p>
+  <ul>
+    <li>Drive a route that starts at one parking space (P), passes every shop (■), and ends at a different P.</li>
+    <li>No crossing may be used twice, so the route never touches itself. It may drive straight through a P it isn't using.</li>
+    <li>Arrows make that stretch of street one-way.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 120 70" aria-label="Example">
+    <g stroke="currentColor" stroke-opacity=".18" stroke-width="9"><path d="M15 15H105M15 55H105M15 15V55M60 15V55M105 15V55"/></g>
+    <path d="M15 15V55H60V15H105V55" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>
+    <rect x="55" y="50" width="10" height="10" fill="currentColor"/><rect x="100" y="10" width="10" height="10" fill="currentColor"/>
+    <g fill="var(--bg)" stroke="currentColor" stroke-width="1.5"><circle cx="15" cy="15" r="7"/><circle cx="105" cy="55" r="7"/></g>
+    <g font-size="8" font-weight="800" fill="currentColor" text-anchor="middle"><text x="15" y="18">P</text><text x="105" y="58">P</text></g>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Press on a P and drag along the streets, or tap crossings one at a time. Pale blue dots show where you can go next.</li>
+    <li>Drag back, or tap the end, to retreat. Tap an earlier point to cut the route there. <kbd>⌫</kbd> steps back.</li>
+    <li>Keyboard: arrows move the yellow ring, and <kbd>Space</kbd> or <kbd>Enter</kbd> acts as a tap there. Hold <kbd>Shift</kbd> with the arrows to drive from the end of your route.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  /* Street map: intersections on a ROWS×COLS lattice. Puzzle:
+     { rows, cols, streets:[[a,b]] (node ids, a<b), oneWay:[[from,to]], parking:[id], shops:[id] }
+     A route starts at a P, passes every shop, ends at a different P, never uses an intersection twice
+     (so no street twice either), may roll through an unused P, and obeys the one-way arrows. */
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const rnd = (n) => Math.floor(Math.random() * n);
+
+  function compile(p){
+    const N = p.rows * p.cols;
+    const out = [...Array(N)].map(() => []);   // nodes reachable in one step from i
+    const inn = [...Array(N)].map(() => []);
+    const dir = new Map(p.oneWay.map(([a, b]) => [Math.min(a, b) + ':' + Math.max(a, b), [a, b]]));
+    for (const [a, b] of p.streets){
+      const ow = dir.get(Math.min(a, b) + ':' + Math.max(a, b));
+      if (!ow || ow[0] === a){ out[a].push(b); inn[b].push(a); }
+      if (!ow || ow[0] === b){ out[b].push(a); inn[a].push(b); }
+    }
+    let shopMask = 0, parkMask = 0;
+    for (const s of p.shops) shopMask |= 1 << s;
+    for (const q of p.parking) parkMask |= 1 << q;
+    return { N, out, inn, shopMask, parkMask };
+  }
+
+  /* All routes (up to `limit`). Depth-first with pruning: every unvisited shop must stay reachable,
+     must still have a way in and a way out, and some unused P must stay reachable to finish at. */
+  function solve(p, limit = 2){
+    const C = compile(p), { N, out, inn, shopMask, parkMask } = C;
+    const sols = [], path = [];
+    const queue = new Int32Array(N);
+    function viable(head, visited, start){
+      // reachability from head through unvisited nodes
+      let seen = (1 << head), qh = 0, qt = 0; queue[qt++] = head;
+      while (qh < qt){ const u = queue[qh++]; for (const v of out[u]) if (!(visited & (1 << v)) && !(seen & (1 << v))){ seen |= 1 << v; queue[qt++] = v; } }
+      const missing = shopMask & ~visited;
+      if ((seen & missing) !== missing) return false;
+      if (!(seen & parkMask & ~(1 << start) & ~visited)) return false;
+      for (let s = 0; s < N; s++){
+        if (!(missing & (1 << s))) continue;
+        let canIn = false, canOut = false;
+        for (const u of inn[s]) if (u === head || !(visited & (1 << u))){ canIn = true; break; }
+        for (const v of out[s]) if (!(visited & (1 << v))){ canOut = true; break; }
+        if (!canIn || !canOut) return false;
+      }
+      return true;
+    }
+    function dfs(u, visited, start){
+      if (sols.length >= limit) return;
+      if (u !== start && (parkMask & (1 << u)) && (visited & shopMask) === shopMask) sols.push(path.slice());
+      if (!viable(u, visited, start)) return;
+      for (const v of out[u]){
+        if (visited & (1 << v)) continue;
+        path.push(v);
+        dfs(v, visited | (1 << v), start);
+        path.pop();
+        if (sols.length >= limit) return;
+      }
+    }
+    for (const s of p.parking){
+      path.length = 0; path.push(s);
+      dfs(s, 1 << s, s);
+      if (sols.length >= limit) break;
+    }
+    return sols;
+  }
+
+  /* ---- Human-style grader, street by street (each street: unknown / used / unused). Level 1 rules:
+     a shop has exactly two used streets (in and out); a plain crossing has none or two; a P has none,
+     one (the route starts or ends there) or two (it rolls through); at most two route ends; arrows fix
+     the direction along every connected stretch, so a street whose arrow would make two ways in (or
+     out) at one crossing is unused; a street that would close a loop is unused; once the route is a
+     finished P-to-P stretch, everything else is unused. Level 2 adds one-step what-ifs.
+     grade: 1, 2, 3 (beyond), 0 (impossible). */
+  function grader(p){
+    const N = p.rows * p.cols, E = p.streets.length;
+    const ea = p.streets.map(s => s[0]), eb = p.streets.map(s => s[1]);
+    const inc = [...Array(N)].map(() => []);
+    p.streets.forEach(([a, b], e) => { inc[a].push(e); inc[b].push(e); });
+    const ow = new Int8Array(E); // +1: a→b only, -1: b→a only
+    const owMap = new Map(p.oneWay.map(([x, y]) => [Math.min(x, y) + ':' + Math.max(x, y), [x, y]]));
+    p.streets.forEach(([a, b], e) => { const o = owMap.get(a + ':' + b); if (o) ow[e] = o[0] === a ? 1 : -1; });
+    const isShop = new Uint8Array(N), isPark = new Uint8Array(N);
+    p.shops.forEach(s => isShop[s] = 1); p.parking.forEach(q => isPark[q] = 1);
+    const other = (e, v) => ea[e] === v ? eb[e] : ea[e];
+    // direction of travel on street e seen from v: +1 leaving v, -1 entering v, 0 unknown
+    const away = (dir, e, v) => dir === 0 ? 0 : ((dir === 1) === (ea[e] === v) ? 1 : -1);
+    function propagate(st, dir){
+      for (let changed = true; changed; ){
+        changed = false;
+        const setE = (e, v) => { if (st[e] === v) return true; if (st[e] !== -1) return false; st[e] = v; changed = true; return true; };
+        const setD = (e, d) => { if (dir[e] === d) return true; if (dir[e] !== 0) return false; if (ow[e] && ow[e] !== d) return false; dir[e] = d; changed = true; return true; };
+        for (let e = 0; e < E; e++) if (st[e] === 1 && ow[e] && !setD(e, ow[e])) return false;
+        let ends = 0, openEnds = 0;
+        for (let v = 0; v < N; v++){
+          let on = 0, unk = 0; for (const e of inc[v]){ if (st[e] === 1) on++; else if (st[e] === -1) unk++; }
+          if (on > 2) return false;
+          if (on === 1 && unk === 0){ if (!isPark[v] || isShop[v]) return false; ends++; }
+          if (on === 1 && unk > 0) openEnds++;
+        }
+        if (ends > 2) return false;
+        for (let v = 0; v < N; v++){
+          const onE = [], unkE = []; for (const e of inc[v]){ if (st[e] === 1) onE.push(e); else if (st[e] === -1) unkE.push(e); }
+          const on = onE.length, unk = unkE.length;
+          if (isShop[v]){
+            if (on + unk < 2) return false;
+            if (on === 2) for (const e of unkE) { if (!setE(e, 0)) return false; }
+            else if (on + unk === 2) for (const e of unkE) { if (!setE(e, 1)) return false; }
+          } else if (isPark[v]){
+            if (on === 2) for (const e of unkE) { if (!setE(e, 0)) return false; }
+            else if (on === 1 && ends === 2 && unk === 1){ if (!setE(unkE[0], 1)) return false; } // both ends are elsewhere: this P is passed through
+            else if (on === 0 && unk === 1 && ends === 2){ if (!setE(unkE[0], 0)) return false; }
+          } else {
+            if (on === 2) for (const e of unkE) { if (!setE(e, 0)) return false; }
+            else if (on === 1){ if (unk === 0) return false; if (unk === 1 && !setE(unkE[0], 1)) return false; }
+            else if (unk === 1){ if (!setE(unkE[0], 0)) return false; }
+          }
+          // direction: one way in and one way out
+          if (on === 2){
+            const d0 = away(dir[onE[0]], onE[0], v), d1 = away(dir[onE[1]], onE[1], v);
+            if (d0 && d1 && d0 === d1) return false;
+            if (d0 && !d1 && !setD(onE[1], (-d0 === 1) === (ea[onE[1]] === v) ? 1 : -1)) return false;
+            if (d1 && !d0 && !setD(onE[0], (-d1 === 1) === (ea[onE[0]] === v) ? 1 : -1)) return false;
+          }
+          if (on === 1){
+            const d0 = away(dir[onE[0]], onE[0], v);
+            if (d0) for (const e of unkE){ const de = away(ow[e], e, v); if (de && de === d0 && !setE(e, 0)) return false; }
+            // entered (or left) along a known direction, and not a P that could end here: the way on must exist
+            if (d0 && !isPark[v]){ const ways = unkE.filter(e => away(ow[e], e, v) !== d0); if (!ways.length) return false; if (ways.length === 1 && !setE(ways[0], 1)) return false; }
+          }
+          if (isShop[v]){
+            // a shop needs a street that can lead in and one that can lead out
+            const can = (e, want) => { const d = st[e] === 1 && dir[e] ? away(dir[e], e, v) : away(ow[e], e, v); return d === 0 || d === want; };
+            const live = inc[v].filter(e => st[e] !== 0), ins = live.filter(e => can(e, -1)), outs = live.filter(e => can(e, 1));
+            if (!ins.length || !outs.length) return false;
+            if (ins.length === 1 && !setE(ins[0], 1)) return false;
+            if (outs.length === 1 && !setE(outs[0], 1)) return false;
+          }
+        }
+        // reachability: every crossing on the route can be reached from some P and can reach some P
+        const passable = (e, from) => st[e] !== 0 && (() => { const d = st[e] === 1 && dir[e] ? dir[e] : ow[e]; return d === 0 || (d === 1) === (ea[e] === from); })();
+        const reach = (forward) => {
+          const seen = new Uint8Array(N), q = [];
+          for (const s of p.parking){ seen[s] = 1; q.push(s); }
+          for (let h = 0; h < q.length; h++){ const u = q[h]; for (const e of inc[u]){ const w = other(e, u); if (seen[w]) continue; if (forward ? passable(e, u) : passable(e, w)){ seen[w] = 1; q.push(w); } } }
+          return seen;
+        };
+        const fwd = reach(true), bwd = reach(false);
+        for (const s of p.shops) if (!fwd[s] || !bwd[s]) return false;
+        for (let e = 0; e < E; e++){
+          if (st[e] === 0) continue;
+          const a = ea[e], b = eb[e];
+          // usable only if one end is reachable and the other can still get to a P, in an allowed direction
+          const ab = passable(e, a) && fwd[a] && bwd[b], ba = passable(e, b) && fwd[b] && bwd[a];
+          if (!ab && !ba){ if (!setE(e, 0)) return false; }
+          else if (st[e] === 1 && !dir[e] && ab !== ba && !setD(e, ab ? 1 : -1)) return false;
+        }
+        // loops and finished routes
+        const comp = new Int32Array(N).map((_, i) => i);
+        const find = (x) => { while (comp[x] !== x){ comp[x] = comp[comp[x]]; x = comp[x]; } return x; };
+        for (let e = 0; e < E; e++) if (st[e] === 1){ const x = find(ea[e]), y = find(eb[e]); if (x === y) return false; comp[x] = y; }
+        for (let e = 0; e < E; e++) if (st[e] === -1 && find(ea[e]) === find(eb[e]) && !setE(e, 0)) return false;
+        if (ends === 2){
+          // both ends fixed: if they are joined, the route is complete
+          const endNodes = []; for (let v = 0; v < N; v++){ let on = 0, unk = 0; for (const e of inc[v]){ if (st[e] === 1) on++; else if (st[e] === -1) unk++; } if (on === 1 && unk === 0) endNodes.push(v); }
+          if (find(endNodes[0]) === find(endNodes[1])){
+            for (let e = 0; e < E; e++) if (st[e] === 1 && find(ea[e]) !== find(endNodes[0])) return false;
+            for (let e = 0; e < E; e++) if (st[e] === -1 && !setE(e, 0)) return false;
+            for (const s of p.shops) if (find(s) !== find(endNodes[0])) return false;
+          }
+        }
+      }
+      return true;
+    }
+    const solved = (st, dir) => { for (let e = 0; e < E; e++){ if (st[e] === -1) return false; if (st[e] === 1 && !dir[e]) return false; } return true; };
+    function grade(maxLevel = 2){
+      const st = new Int8Array(E).fill(-1), dir = new Int8Array(E);
+      if (!propagate(st, dir)) return { grade: 0, st };
+      if (solved(st, dir)) return { grade: 1, st };
+      if (maxLevel < 2) return { grade: 3, st };
+      for (let progress = true; progress && !solved(st, dir); ){
+        progress = false;
+        for (let e = 0; e < E && !progress; e++){
+          if (st[e] !== -1) continue;
+          for (const v of [1, 0]){
+            const t = st.slice(), d = dir.slice(); t[e] = v;
+            if (!propagate(t, d)){ st[e] = 1 - v; if (!propagate(st, dir)) return { grade: 0, st }; progress = true; break; }
+          }
+        }
+        // also try both directions of a used street whose direction is open
+        for (let e = 0; e < E && !progress; e++){
+          if (st[e] !== 1 || dir[e]) continue;
+          for (const v of [1, -1]){
+            const t = st.slice(), d = dir.slice(); d[e] = v;
+            if (!propagate(t, d)){ dir[e] = -v; if (!propagate(st, dir)) return { grade: 0, st }; progress = true; break; }
+          }
+        }
+      }
+      return { grade: solved(st, dir) ? 2 : 3, st };
+    }
+    return { grade };
+  }
+
+  function lattice(rows, cols){
+    const streets = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++){
+      const i = r * cols + c;
+      if (c + 1 < cols) streets.push([i, i + 1]);
+      if (r + 1 < rows) streets.push([i, i + cols]);
+    }
+    return streets;
+  }
+  function connected(N, streets){
+    const adj = [...Array(N)].map(() => []); streets.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    const seen = new Set([0]), st = [0];
+    while (st.length){ const u = st.pop(); for (const v of adj[u]) if (!seen.has(v)){ seen.add(v); st.push(v); } }
+    return seen.size === N;
+  }
+
+  const PRESETS = {
+    easy:   { len: [11, 14], shops: 5, decoys: 1, gaps: [1, 2], extraArrows: 2 },
+    medium: { len: [14, 18], shops: 7, decoys: 1, gaps: [2, 4], extraArrows: 0 },
+    hard:   { len: [17, 22], shops: 8, decoys: 2, gaps: [2, 4], extraArrows: 0 },
+  };
+
+  function generateOnce(rows, cols, pr){
+    const N = rows * cols;
+    // 1) streets, with a few blocks merged (missing street sections) as on a real map
+    let streets = lattice(rows, cols);
+    const gaps = pr.gaps[0] + rnd(pr.gaps[1] - pr.gaps[0] + 1);
+    for (let g = 0, guard = 0; g < gaps && guard < 50; guard++){
+      const k = rnd(streets.length), trial = streets.filter((_, i) => i !== k);
+      const [a, b] = streets[k];
+      // keep every intersection at least a T-junction or corner; avoid dangling stubs
+      const deg = (x) => trial.filter(([u, v]) => u === x || v === x).length;
+      if (deg(a) < 2 || deg(b) < 2 || !connected(N, trial)) continue;
+      streets = trial; g++;
+    }
+    const adj = [...Array(N)].map(() => []); streets.forEach(([a, b]) => { adj[a].push(b); adj[b].push(a); });
+    // 2) the intended route: a random self-avoiding walk with a little look-ahead (Warnsdorff-ish)
+    const L = pr.len[0] + rnd(pr.len[1] - pr.len[0] + 1);
+    let route = null;
+    for (let t = 0; t < 300 && !route; t++){
+      const s = rnd(N), seen = new Set([s]), w = [s];
+      while (w.length < L){
+        const u = w[w.length - 1];
+        const nb = shuffle(adj[u].filter(v => !seen.has(v)));
+        if (!nb.length) break;
+        nb.sort((a, b) => adj[a].filter(x => !seen.has(x)).length - adj[b].filter(x => !seen.has(x)).length + (Math.random() - 0.5) * 2.2);
+        seen.add(nb[0]); w.push(nb[0]);
+      }
+      if (w.length === L) route = w;
+    }
+    if (!route) return null;
+    // 3) parking: both ends, plus decoys; a decoy on the route must have shops on both sides of it
+    const inner = route.slice(1, -1);
+    const shopIdx = shuffle([...inner.keys()]).slice(0, pr.shops).sort((a, b) => a - b);
+    const shops = shopIdx.map(k => inner[k]);
+    const parking = [route[0], route[route.length - 1]];
+    const free = shuffle([...Array(N).keys()].filter(i => !parking.includes(i) && !shops.includes(i)));
+    for (const d of free){
+      if (parking.length >= 2 + pr.decoys) break;
+      const k = route.indexOf(d);
+      if (k > 0){
+        const before = shops.some(s => route.indexOf(s) < k), after = shops.some(s => route.indexOf(s) > k);
+        if (!before || !after) continue;
+      }
+      parking.push(d);
+    }
+    const p = { rows, cols, streets, oneWay: [], parking, shops };
+    // 4) add arrows that rule out rival routes, until only the intended route survives
+    const routeDir = new Map(); for (let i = 0; i + 1 < route.length; i++) routeDir.set(Math.min(route[i], route[i + 1]) + ':' + Math.max(route[i], route[i + 1]), [route[i], route[i + 1]]);
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    for (let guard = 0; guard < 60; guard++){
+      const sols = solve(p, 2);
+      const rival = sols.find(s => !same(s, route));
+      if (!rival) break;
+      const opts = [];
+      for (let i = 0; i + 1 < rival.length; i++){
+        const a = rival[i], b = rival[i + 1], key = Math.min(a, b) + ':' + Math.max(a, b);
+        if (p.oneWay.some(([x, y]) => Math.min(x, y) + ':' + Math.max(x, y) === key)) continue;
+        const rd = routeDir.get(key);
+        if (rd){ if (rd[0] !== a) opts.push(rd); }   // our route uses it the other way: point it our way
+        else opts.push([b, a]);                     // unused by our route: point against the rival
+      }
+      if (!opts.length) return null;
+      p.oneWay.push(opts[rnd(opts.length)]);
+    }
+    const final = solve(p, 2);
+    if (final.length !== 1 || !same(final[0], route)) return null;
+    // 5) drop arrows that turned out to be unnecessary
+    for (const a of shuffle(p.oneWay.slice())){
+      const keep = p.oneWay; p.oneWay = keep.filter(x => x !== a);
+      const s = solve(p, 2);
+      if (s.length !== 1 || !same(s[0], route)) p.oneWay = keep;
+    }
+    // easy: a couple of extra arrows along the route as signposts
+    if (pr.extraArrows){
+      const cand = shuffle([...routeDir.values()].filter(([a, b]) => !p.oneWay.some(([x, y]) => (x === a && y === b))));
+      p.oneWay.push(...cand.slice(0, pr.extraArrows));
+    }
+    return { puzzle: p, route };
+  }
+
+  /* Grading: deduction alone never finishes an Errands map (knowing every arrow still leaves which streets
+     are used to be traced), so the scale here is one level up from the grid puzzles: Easy and Medium can
+     be settled street by street with one-step what-ifs ("take this street and it fails at once"); Hard
+     needs longer tracing. Every map still has exactly one route. */
+  const MAX_GRADE = { easy: 2, medium: 2, hard: 3 }, MIN_GRADE = { easy: 1, medium: 1, hard: 3 };
+  function generate(opts = {}){
+    const diff = opts.difficulty || 'medium', pr = PRESETS[diff];
+    const rows = opts.rows || 6, cols = opts.cols || 5;
+    const t0 = Date.now();
+    let g = null, tries = 0, spare = null;
+    while (Date.now() - t0 < 8000){
+      tries++;
+      const c = generateOnce(rows, cols, pr);
+      if (!c) continue;
+      spare = spare || c;
+      c.grade = grader(c.puzzle).grade(2).grade;
+      if (c.grade >= MIN_GRADE[diff] && c.grade <= MAX_GRADE[diff]){ g = c; break; }
+      if (Date.now() - t0 > 6000 && spare){ g = spare; g.grade = null; break; } // safety valve: still unique
+    }
+    if (!g && spare){ g = spare; g.grade = null; }
+    if (g) g.tries = tries;
+    return g;
+  }
+
+  return { solve, generate, compile, grader };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+const svg = $('svg'), NS = 'http://www.w3.org/2000/svg', S = 64, M = 26;
+let P = null, ROUTE = null, C = null, path = [], solved = false, label = '', checkedFrom = -1;
+let kc = 0, kbd = false; // keyboard ring: crossing index, and whether the keyboard is in use
+const hist = new Shell.History(sync);
+const xy = (i) => ({ x: M + (i % P.cols) * S, y: M + Math.floor(i / P.cols) * S });
+const mk = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+
+function build(){
+  C = Engine.compile(P);
+  svg.innerHTML = '';
+  const W = M * 2 + (P.cols - 1) * S, H = M * 2 + (P.rows - 1) * S;
+  svg.setAttribute('viewBox', `-2 -2 ${W + 4} ${H + 4}`);
+  mk('rect', { x: 0, y: 0, width: W, height: H, class: 'frame-r' });
+  const gS = mk('g');
+  for (const [a, b] of P.streets){ const A = xy(a), B = xy(b); mk('line', { x1: A.x, y1: A.y, x2: B.x, y2: B.y, class: 'street' }, gS); }
+  for (let i = 0; i < P.rows * P.cols; i++){ const { x, y } = xy(i); mk('rect', { x: x - 8, y: y - 8, width: 16, height: 16, class: 'joint' }, gS); }
+  const gA = mk('g');
+  for (const [a, b] of P.oneWay){
+    const A = xy(a), B = xy(b), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, ux = Math.sign(B.x - A.x), uy = Math.sign(B.y - A.y), px = -uy, py = ux;
+    mk('polygon', { class: 'arrow', points: `${mx + ux * 6},${my + uy * 6} ${mx - ux * 4 + px * 4.5},${my - uy * 4 + py * 4.5} ${mx - ux * 4 - px * 4.5},${my - uy * 4 - py * 4.5}` }, gA);
+  }
+  mk('g', { id: 'marks' });
+  mk('path', { id: 'route', class: 'route', d: '' });
+  mk('path', { id: 'routeBad', class: 'route-bad', d: '' });
+  for (const s of P.shops){ const { x, y } = xy(s); mk('rect', { x: x - 7, y: y - 7, width: 14, height: 14, class: 'shop' }); }
+  for (const q of P.parking){ const { x, y } = xy(q); const g = mk('g', { class: 'pk' }); mk('circle', { cx: x, cy: y, r: 10.5 }, g); mk('text', { x, y: y + .5 }, g).textContent = 'P'; }
+  mk('circle', { id: 'head', class: 'head', r: 5, cx: -50, cy: -50 });
+  mk('circle', { id: 'kring', class: 'kring', r: 14, cx: -50, cy: -50 });
+  const gH = mk('g');
+  for (let i = 0; i < P.rows * P.cols; i++){ const { x, y } = xy(i); mk('circle', { cx: x, cy: y, r: S * .45, class: 'hit', 'data-i': i }, gH); }
+}
+const dOf = (arr) => arr.map((i, k) => { const { x, y } = xy(i); return (k ? 'L' : 'M') + x + ' ' + y; }).join(' ');
+function divergence(){ let k = 0; while (k < path.length && path[k] === ROUTE[k]) k++; return k; }
+function paint(){
+  const showBad = !solved && (checkedFrom >= 0 || (Shell.settings.autocheck && path.length));
+  const k = showBad ? (checkedFrom >= 0 ? checkedFrom : divergence()) : path.length;
+  const good = path.slice(0, Math.max(k, 0)), bad = k < path.length ? path.slice(Math.max(k - 1, 0)) : [];
+  $('route').setAttribute('d', dOf(good)); $('routeBad').setAttribute('d', bad.length > 1 ? dOf(bad) : '');
+  const head = path[path.length - 1], hd = $('head');
+  if (head !== undefined && !solved){ const { x, y } = xy(head); hd.setAttribute('cx', x); hd.setAttribute('cy', y); } else hd.setAttribute('cx', -50);
+  const marks = $('marks'); marks.innerHTML = '';
+  if (!solved){
+    const on = new Set(path), nexts = head === undefined ? P.parking : C.out[head].filter(v => !on.has(v));
+    for (const v of nexts){ const { x, y } = xy(v); mk('circle', { cx: x, cy: y, r: 12, class: 'next' }, marks); }
+  }
+  $('board').classList.toggle('solved', solved);
+  const got = P.shops.filter(s => path.includes(s)).length;
+  info(`${label} · ${got}/${P.shops.length} shops`);
+  const kr = $('kring'), showRing = kbd && !solved;
+  if (showRing){ const { x, y } = xy(kc); kr.setAttribute('cx', x); kr.setAttribute('cy', y); } else kr.setAttribute('cx', -50);
+  if (showRing) svg.setAttribute('aria-label', `Street map. Ring on row ${Math.floor(kc / P.cols) + 1}, column ${kc % P.cols + 1}` +
+    (P.shops.includes(kc) ? ', a shop' : '') + (P.parking.includes(kc) ? ', a parking space' : '') + (path.includes(kc) ? (kc === head ? ', end of your route' : ', on your route') : ''));
+}
+function isWin(){ if (path.length < 2) return false; const e = path[path.length - 1]; return P.parking.includes(e) && e !== path[0] && P.shops.every(s => path.includes(s)); }
+function setPath(next, user = true){
+  if (solved) return;
+  hist.push(path.slice()); path = next; checkedFrom = -1;
+  if (user) Shell.ensureRunning();
+  changed();
+}
+function changed(){
+  paint(); sync();
+  if (!solved && isWin()){
+    solved = true; paint(); sync();
+    const dots = []; for (const i of path){ const { x, y } = xy(i); dots.push(mk('circle', { cx: x, cy: y, r: 4, fill: 'var(--good)', class: 'ripple-svg' })); }
+    dots.forEach((d, k) => d.style.setProperty('--d', `${k * 30}ms`));
+    Shell.win({ cells: [] });
+  } else persist();
+}
+function sync(){ const live = !!P && !solved; Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live }); }
+function persist(){ if (P && !solved) Shell.save({ P, ROUTE, path, hist: hist.toJSON(), label }); }
+
+/* --- input --- */
+let drag = null;
+function nodeAt(e){ const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.classList && t.classList.contains('hit') ? +t.dataset.i : null; }
+function tryExtend(i, arr){
+  const head = arr[arr.length - 1];
+  if (head === undefined) return P.parking.includes(i) ? [i] : null;
+  if (i === head) return null;
+  const k = arr.indexOf(i); if (k >= 0) return arr.slice(0, k + 1);
+  if (!P.streets.some(([a, b]) => (a === head && b === i) || (b === head && a === i))) return null;
+  if (!C.out[head].includes(i)) return 'oneway';
+  return [...arr, i];
+}
+svg.addEventListener('pointerdown', (e) => {
+  if (solved || Shell.isPaused() || !P) return;
+  if (kbd){ kbd = false; paint(); } // the keyboard ring hides once you touch or click
+  const i = nodeAt(e); if (i === null) return;
+  e.preventDefault();
+  kc = i;
+  if (i === path[path.length - 1]){ // on the end of the route: a tap retreats one step, a drag carries on from here
+    drag = { last: i, head: true, wandered: false }; try { svg.setPointerCapture(e.pointerId); } catch {}
+    return;
+  }
+  if (!pressAt(i)) return;
+  drag = { last: i }; try { svg.setPointerCapture(e.pointerId); } catch {}
+});
+// A press (tap) on crossing i away from the route's end: start, extend, or cut back. True if the route changed.
+function pressAt(i){
+  let next = tryExtend(i, path);
+  if (next === 'oneway'){ toast('That street is one-way the other way', 'bad'); return false; }
+  if (next == null){ if (P.parking.includes(i)) next = [i]; else { toast(path.length ? 'Not next to the end of your route' : 'Start at a parking space (P)', 'bad'); return false; } }
+  setPath(next); return true;
+}
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const i = nodeAt(e); if (i === null || i === drag.last) return;
+  drag.last = i; drag.wandered = true;
+  const begin = () => { if (drag.head){ drag.head = false; hist.push(path.slice()); Shell.ensureRunning(); } }; // one undo step for the whole drag
+  const k = path.indexOf(i);
+  if (k >= 0 && k === path.length - 2){ begin(); path = path.slice(0, -1); checkedFrom = -1; changed(); return; }
+  if (k >= 0) return;
+  const next = tryExtend(i, path);
+  if (Array.isArray(next)){ begin(); path = next; checkedFrom = -1; changed(); }
+});
+svg.addEventListener('pointerup', () => { const d = drag; drag = null; if (d && d.head && !d.wandered && path.length && !solved) setPath(path.slice(0, -1)); });
+svg.addEventListener('pointercancel', () => { drag = null; });
+const DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+document.addEventListener('keydown', (e) => {
+  if (!P || solved || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || Shell.isPaused()) return;
+  if (e.key === 'Backspace' && path.length){ e.preventDefault(); setPath(path.slice(0, -1)); return; }
+  const d = DIRS[e.key];
+  if (d){
+    e.preventDefault(); kbd = true;
+    const from = e.shiftKey && path.length ? path[path.length - 1] : kc;
+    const r = Math.floor(from / P.cols) + d[0], c = from % P.cols + d[1];
+    if (r < 0 || c < 0 || r >= P.rows || c >= P.cols){ paint(); return; }
+    const to = r * P.cols + c;
+    if (e.shiftKey && path.length){ // drive from the end of the route
+      if (!P.streets.some(([a, b]) => (a === from && b === to) || (a === to && b === from))){ toast('No street that way', 'bad'); paint(); return; }
+      if (path.length > 1 && path[path.length - 2] === to){ kc = to; setPath(path.slice(0, -1)); return; }
+      if (path.includes(to)){ toast('The route can’t cross itself', 'bad'); paint(); return; }
+      kc = to; if (!pressAt(to)) paint(); return;
+    }
+    kc = to; paint(); return;
+  }
+  if ((e.key === ' ' || e.key === 'Enter') && !Shell.onControl(e)){
+    e.preventDefault();
+    if (!kbd){ kbd = true; kc = path.length ? path[path.length - 1] : P.parking[0]; paint(); return; } // first press just shows the ring
+    if (kc === path[path.length - 1]) setPath(path.slice(0, -1)); else pressAt(kc);
+  }
+});
+
+Shell.init({
+  id: 'oneway', title: 'Errands',
+  async onNew(d){
+    const res = await Shell.job('generate', { difficulty: d });
+    if (!res) throw new Error('no puzzle');
+    P = res.puzzle; ROUTE = res.route; path = []; solved = false; checkedFrom = -1; kc = P.parking[0];
+    label = `${P.oneWay.length} one-way streets`;
+    hist.clear(); timer.reset(); build(); changed();
+  },
+  onResume(s){ P = s.P; ROUTE = s.ROUTE; path = s.path; label = s.label; solved = false; checkedFrom = -1; kc = path.length ? path[path.length - 1] : P.parking[0]; build(); hist.load(s.hist); paint(); sync(); },
+  hasProgress: () => path.length > 0,
+  isSolved: () => solved,
+  onUndo(){ const s = hist.undo(path.slice()); if (s){ path = s; checkedFrom = -1; changed(); } },
+  onRedo(){ const s = hist.redo(path.slice()); if (s){ path = s; checkedFrom = -1; changed(); } },
+  onCheck(){
+    const k = divergence();
+    if (k === path.length){ toast(path.length ? 'Your route is on track' : 'Nothing to check yet'); return; }
+    checkedFrom = k; paint(); toast(k ? `The route goes wrong after ${k} stop${k > 1 ? 's' : ''}` : 'That isn’t the right starting P', 'bad');
+  },
+  onHint(){
+    const k = divergence();
+    if (k < path.length){ setPath(path.slice(0, k)); return toast(k ? 'Trimmed back to the last correct point' : 'Start from a different P', 'bad'); }
+    setPath(ROUTE.slice(0, path.length + 1));
+    if (!solved) toast(path.length === 1 ? 'Start here' : 'One step further');
+  },
+  onReveal(){ hist.push(path.slice()); path = ROUTE.slice(); checkedFrom = -1; changed(); },
+  onRestart(){ setPath([], false); },
+  onSettings(){ if (P) paint(); },
+});
+</script>
+</body>
+</html>

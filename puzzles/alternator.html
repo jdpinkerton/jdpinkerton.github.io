@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Alternator</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .board{ width:min(500px, calc(100vw - 32px)); touch-action:none; user-select:none; -webkit-user-select:none; }
+    .board svg{ width:100%; height:auto; display:block; }
+    .bg{ fill:var(--bg); }
+    .gl line{ stroke:var(--line); stroke-width:1; }
+    .frame-r{ fill:none; stroke:var(--frame); stroke-width:2; }
+    .cur{ fill:var(--sel); }
+    .ring{ fill:none; stroke:var(--fg); stroke-width:2; }
+    .seg{ stroke:var(--fg); stroke-width:5; stroke-linecap:round; }
+    .seg.bad{ stroke:var(--bad); }
+    .solved .seg{ stroke:var(--good); }
+    .xm{ stroke:var(--faint); stroke-width:2; stroke-linecap:round; }
+    .cdot{ fill:var(--bad); }
+    .rdot{ fill:#3d7dd8; }
+    .wrongseg{ stroke:var(--bad); stroke-width:2.5; stroke-dasharray:4 4; fill:none; }
+    .creator .bg{ cursor:pointer; }
+    /* closing the circuit: a pulse runs the loop and each circle lights as it passes */
+    .current{ fill:none; stroke:var(--sel); stroke-width:7; stroke-linecap:round; stroke-linejoin:round; animation:current 1.6s linear forwards; }
+    @keyframes current{ to{ stroke-dashoffset:0; } }
+    .ring.lit{ animation:lit .6s ease both; animation-delay:var(--d,0ms); }
+    @keyframes lit{ 0%{ fill:transparent; } 35%{ fill:var(--sel); } 100%{ fill:transparent; } }
+    /* turn marks: a small dot on each drawn turn outside a circle (TURN_DOTS = false to remove) */
+    .tdot{ fill:var(--bg); stroke:var(--fg); stroke-width:1.6; }
+    .solved .tdot{ stroke:var(--good); }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:540px">
+  <main class="stage">
+    <div class="board" id="board"><svg id="svg" aria-label="Alternator grid"></svg></div>
+  </main>
+  <div class="io" id="io">
+    <div class="note">Click squares to add or remove circles. The line under the tabs reports whether exactly one loop fits.</div>
+    <div class="row"><button class="pill" id="btnExport">Export JSON</button><button class="pill" id="btnImport">Import JSON</button><button class="pill" id="btnPlay">Play this puzzle</button></div>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<template id="help-body">
+  <p class="sub">Draw one loop through every square.</p>
+  <ul>
+    <li>The loop moves horizontally and vertically through the centre of every square, and never crosses or touches itself.</li>
+    <li>The loop turns in every circle, and its right-angle turns alternate — in a circle, then out, then in — all the way round.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 90 90" aria-label="Example">
+    <g stroke="currentColor" stroke-opacity=".2"><path d="M5 5h80v80H5zM25 5v80M45 5v80M65 5v80M5 25h80M5 45h80M5 65h80" fill="none"/></g>
+    <path d="M15 15H75V75H55V35H35V75H15Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="15" cy="15" r="6"/><circle cx="75" cy="75" r="6"/><circle cx="55" cy="35" r="6"/><circle cx="35" cy="75" r="6"/></g>
+    <g fill="var(--bg)" stroke="currentColor" stroke-width="1"><circle cx="75" cy="15" r="2"/><circle cx="55" cy="75" r="2"/><circle cx="35" cy="35" r="2"/><circle cx="15" cy="75" r="2"/></g>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Drag across squares to draw; drag over a line to erase it. Tap near an edge of a square to toggle that one piece; right-click or long-press there to mark it × (no line).</li>
+    <li>Keyboard: arrows move, <kbd>Shift</kbd>+arrow draws or erases toward that side.</li>
+    <li>Each turn you draw outside a circle gets a small dot, so the rhythm shows: circle, dot, circle, dot. A red dot means a square breaks a rule; a red stretch has a circle at both ends, or neither.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  /* Circular Reasoning on an n×n grid.
+     One closed loop visits every square, moving orthogonally. Every circled square is a turn; going
+     round the loop, turns alternate circled / not circled. Equivalently: each straight stretch of the
+     loop runs from a circled turn to an un-circled turn.
+     Edges are indexed: horizontal (r,c)-(r,c+1) → r*(n-1)+c ; vertical (r,c)-(r+1,c) → H + r*n + c. */
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const DIRS = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // N E S W
+
+  function geometry(n){
+    const H = n * (n - 1), E = 2 * H;
+    // edge id from cell + direction (or -1 at the border)
+    const cellEdge = new Int32Array(n * n * 4).fill(-1);
+    const ends = new Int32Array(E * 2);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+      const i = r * n + c;
+      if (c + 1 < n){ const e = r * (n - 1) + c; cellEdge[i * 4 + 1] = e; cellEdge[(i + 1) * 4 + 3] = e; ends[e * 2] = i; ends[e * 2 + 1] = i + 1; }
+      if (r + 1 < n){ const e = H + r * n + c; cellEdge[i * 4 + 2] = e; cellEdge[(i + n) * 4 + 0] = e; ends[e * 2] = i; ends[e * 2 + 1] = i + n; }
+    }
+    return { n, N: n * n, H, E, cellEdge, ends };
+  }
+
+  /* Constraint propagation over edge states (-1 unknown, 0 off, 1 on). Returns false on contradiction. */
+  function makeSolver(p){
+    const G = geometry(p.size), { n, N, E, cellEdge, ends } = G;
+    const circ = new Uint8Array(N); for (const [r, c] of p.circles) circ[r * n + c] = 1;
+    // is there any circle strictly beyond cell i in direction d?
+    const beyond = new Uint8Array(N * 4);
+    for (let i = 0; i < N; i++) for (let d = 0; d < 4; d++){
+      let r = Math.floor(i / n) + DIRS[d][0], c = i % n + DIRS[d][1];
+      while (r >= 0 && c >= 0 && r < n && c < n){ if (circ[r * n + c]){ beyond[i * 4 + d] = 1; break; } r += DIRS[d][0]; c += DIRS[d][1]; }
+    }
+    const step = (i, d) => { const r = Math.floor(i / n) + DIRS[d][0], c = i % n + DIRS[d][1]; return (r >= 0 && c >= 0 && r < n && c < n) ? r * n + c : -1; };
+
+    function propagate(st){
+      const set = (e, v) => { if (e < 0) return v === 0; if (st[e] === v) return true; if (st[e] !== -1) return false; st[e] = v; dirty = true; return true; };
+      let dirty = true, guard = 0;
+      while (dirty){
+        dirty = false;
+        if (++guard > 400) break;
+        for (let i = 0; i < N; i++){
+          let on = 0, unk = 0;
+          for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e < 0) continue; if (st[e] === 1) on++; else if (st[e] === -1) unk++; }
+          if (on > 2 || on + unk < 2) return false;
+          if (on === 2 && unk) for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e >= 0 && st[e] === -1) set(e, 0); }
+          if (on + unk === 2 && unk) for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e >= 0 && st[e] === -1) set(e, 1); }
+          const sv = (d) => { const e = cellEdge[i * 4 + d]; return e < 0 ? 0 : st[e]; };
+          if (circ[i]){
+            // a circle is a turn: exactly one of N/S and exactly one of E/W
+            for (const [a, b] of [[0, 2], [1, 3]]){
+              const A = sv(a), B = sv(b);
+              if (A === 1 && B === 1) return false;
+              if (A === 0 && B === 0) return false;
+              if (A === 1 && !set(cellEdge[i * 4 + b], 0)) return false;
+              if (B === 1 && !set(cellEdge[i * 4 + a], 0)) return false;
+              if (A === 0 && !set(cellEdge[i * 4 + b], 1)) return false;
+              if (B === 0 && !set(cellEdge[i * 4 + a], 1)) return false;
+            }
+            // two circles side by side can't be joined (that stretch would have two circled ends)
+            for (let d = 0; d < 4; d++){ const j = step(i, d); if (j >= 0 && circ[j] && !set(cellEdge[i * 4 + d], 0)) return false; }
+          } else {
+            // an uncircled square can only turn toward a direction that has a circle further along
+            for (let d = 0; d < 4; d++) if (sv(d) === 1 && !beyond[i * 4 + d]){ if (!set(cellEdge[i * 4 + ((d + 2) % 4)], 1)) return false; }
+          }
+        }
+        // walk the arms of every known turn
+        for (let i = 0; i < N; i++){
+          const sv = (d) => { const e = cellEdge[i * 4 + d]; return e < 0 ? 0 : st[e]; };
+          const vert = sv(0) === 1 ? 0 : sv(2) === 1 ? 2 : -1, hor = sv(1) === 1 ? 1 : sv(3) === 1 ? 3 : -1;
+          if (vert < 0 || hor < 0) continue; // not a known turn
+          for (const d of [vert, hor]){
+            let z = step(i, d);
+            while (z >= 0){
+              if (circ[z]){ if (circ[i]) return false; break; }        // uncircled start reached its circle; circled start can't
+              const fwd = cellEdge[z * 4 + d];
+              if (!circ[i]){
+                // stretch from an uncircled turn must run straight on to the next circle
+                if (fwd < 0 || !set(fwd, 1)) return false;
+                z = step(z, d);
+              } else {
+                if (fwd < 0) break;
+                if (st[fwd] === 1){ z = step(z, d); continue; }
+                if (st[fwd] === 0) break;                               // turns here: an uncircled end, fine
+                const nz = step(z, d);
+                if (nz >= 0 && circ[nz]){ if (!set(fwd, 0)) return false; }
+                break;
+              }
+            }
+          }
+        }
+        // no closed sub-loops: an unknown edge joining the two ends of one chain must stay off
+        let onCount = 0; for (let e = 0; e < E; e++) if (st[e] === 1) onCount++;
+        const done = new Uint8Array(N);
+        for (let i = 0; i < N; i++){
+          if (done[i]) continue;
+          let deg = 0; for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e >= 0 && st[e] === 1) deg++; }
+          if (deg !== 1) continue;
+          let prev = -1, cur = i, len = 1;
+          while (true){
+            done[cur] = 1;
+            let nxt = -1;
+            for (let d = 0; d < 4; d++){ const e = cellEdge[cur * 4 + d]; if (e >= 0 && st[e] === 1){ const o = ends[e * 2] === cur ? ends[e * 2 + 1] : ends[e * 2]; if (o !== prev){ nxt = o; break; } } }
+            if (nxt < 0) break;
+            prev = cur; cur = nxt; len++;
+            if (len > N) return false; // only a square with three lines lets this walk circle: a contradiction (and, unguarded, an endless loop)
+          }
+          done[cur] = 1;
+          for (let d = 0; d < 4; d++){
+            const e = cellEdge[i * 4 + d];
+            if (e < 0 || st[e] !== -1) continue;
+            const o = ends[e * 2] === i ? ends[e * 2 + 1] : ends[e * 2];
+            if (o === cur && len < N) set(e, 0);
+          }
+        }
+        // a closed loop that doesn't cover everything is fatal
+        if (onCount >= 4){
+          const seen = new Uint8Array(N);
+          for (let i = 0; i < N; i++){
+            if (seen[i]) continue;
+            let deg = 0; for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e >= 0 && st[e] === 1) deg++; }
+            if (deg !== 2) continue;
+            let prev = -1, cur = i, len = 0, closed = false;
+            while (true){
+              seen[cur] = 1; len++;
+              let nxt = -1, dg = 0;
+              for (let d = 0; d < 4; d++){ const e = cellEdge[cur * 4 + d]; if (e >= 0 && st[e] === 1){ dg++; const o = ends[e * 2] === cur ? ends[e * 2 + 1] : ends[e * 2]; if (o !== prev && nxt < 0) nxt = o; } }
+              if (dg < 2 || nxt < 0) break;
+              if (nxt === i){ closed = true; break; }
+              if (seen[nxt]) break;
+              prev = cur; cur = nxt;
+            }
+            if (closed && len < N) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    // Full check of a finished edge set: one loop through all squares + the alternation rule.
+    function verify(st){
+      const loop = loopOrder(G, st);
+      if (!loop) return false;
+      return alternates(loop, n, circ);
+    }
+
+    /* Count solutions up to `limit`. Branches on an unknown edge next to the most constrained square. */
+    function count(limit = 2, nodeCap = 200000){
+      const st = new Int8Array(E).fill(-1);
+      if (!propagate(st)) return { count: 0, solution: null, nodes: 0, capped: false, guessFree: false };
+      let sols = [], nodes = 0, capped = false;
+      const rootSolved = !st.includes(-1);
+      (function rec(st){
+        if (sols.length >= limit || capped) return;
+        if (++nodes > nodeCap){ capped = true; return; }
+        let best = -1, bestScore = 99;
+        for (let i = 0; i < N; i++){
+          let on = 0, unk = 0, first = -1;
+          for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e < 0) continue; if (st[e] === 1) on++; else if (st[e] === -1){ unk++; if (first < 0) first = e; } }
+          if (!unk) continue;
+          const score = (on === 1 ? 0 : 10) + unk;
+          if (score < bestScore){ bestScore = score; best = first; }
+        }
+        if (best < 0){ if (verify(st)) sols.push(Array.from(st)); return; }
+        for (const v of [1, 0]){
+          const t = st.slice(); t[best] = v;
+          if (propagate(t)) rec(t);
+          if (sols.length >= limit || capped) return;
+        }
+      })(st);
+      return { count: sols.length, solution: sols[0] || null, nodes, capped, guessFree: rootSolved };
+    }
+    return { G, propagate, count, verify };
+  }
+
+  // Edge list → loop as an ordered list of [r,c], or null if not a single Hamiltonian loop.
+  function loopOrder(G, st){
+    const { n, N, cellEdge, ends } = G;
+    for (let i = 0; i < N; i++){ let d2 = 0; for (let d = 0; d < 4; d++){ const e = cellEdge[i * 4 + d]; if (e >= 0 && st[e] === 1) d2++; } if (d2 !== 2) return null; }
+    const out = []; let prev = -1, cur = 0;
+    for (let k = 0; k < N; k++){
+      out.push([Math.floor(cur / n), cur % n]);
+      let nxt = -1;
+      for (let d = 0; d < 4; d++){ const e = cellEdge[cur * 4 + d]; if (e >= 0 && st[e] === 1){ const o = ends[e * 2] === cur ? ends[e * 2 + 1] : ends[e * 2]; if (o !== prev){ nxt = o; break; } } }
+      prev = cur; cur = nxt;
+      if (cur === 0 && k < N - 1) return null;
+    }
+    return cur === 0 ? out : null;
+  }
+  function turnsOf(loop){
+    const L = loop.length, t = [];
+    for (let k = 0; k < L; k++){
+      const a = loop[(k - 1 + L) % L], b = loop[k], c = loop[(k + 1) % L];
+      if ((a[0] === b[0]) !== (b[0] === c[0])) t.push(b);
+    }
+    return t;
+  }
+  function alternates(loop, n, circ){
+    const t = turnsOf(loop);
+    if (t.length % 2) return false;
+    for (let k = 0; k < t.length; k++){
+      const a = circ[t[k][0] * n + t[k][1]], b = circ[t[(k + 1) % t.length][0] * n + t[(k + 1) % t.length][1]];
+      if (a === b) return false;
+    }
+    // every circle must be a turn
+    const turnSet = new Set(t.map(([r, c]) => r * n + c));
+    for (let i = 0; i < n * n; i++) if (circ[i] && !turnSet.has(i)) return false;
+    return true;
+  }
+  function edgesFromLoop(n, loop){
+    const G = geometry(n), st = new Int8Array(G.E).fill(0);
+    for (let k = 0; k < loop.length; k++){
+      const a = loop[k], b = loop[(k + 1) % loop.length], i = a[0] * n + a[1], j = b[0] * n + b[1];
+      for (let d = 0; d < 4; d++){ const e = G.cellEdge[i * 4 + d]; if (e >= 0 && (G.ends[e * 2] === j || G.ends[e * 2 + 1] === j)) st[e] = 1; }
+    }
+    return st;
+  }
+
+  /* ---------- loop generation (textures inherited from the original) ---------- */
+  // Start from 2×2 blocks, merge them along a spanning tree; the tree's shape sets the texture.
+  function blockLoop(n, texture){
+    const W = n / 2, links = [...Array(n * n)].map(() => new Set());
+    const link = (a, b) => { links[a].add(b); links[b].add(a); }, unlink = (a, b) => { links[a].delete(b); links[b].delete(a); };
+    const id = (r, c) => r * n + c;
+    for (let r = 0; r < n; r += 2) for (let c = 0; c < n; c += 2){ link(id(r, c), id(r, c + 1)); link(id(r, c + 1), id(r + 1, c + 1)); link(id(r + 1, c + 1), id(r + 1, c)); link(id(r + 1, c), id(r, c)); }
+    const walls = [];
+    for (let r = 0; r < W; r++) for (let c = 0; c < W; c++){
+      if (c + 1 < W) walls.push({ h: true, a: r * W + c, b: r * W + c + 1, r: r * 2, c: c * 2 });
+      if (r + 1 < W) walls.push({ h: false, a: r * W + c, b: (r + 1) * W + c, r: r * 2, c: c * 2 });
+    }
+    const parent = [...Array(W * W).keys()];
+    const find = (x) => parent[x] === x ? x : (parent[x] = find(parent[x]));
+    const chosen = [];
+    if (texture === 'river'){ // depth-first: long winding corridors
+      const seen = new Set([0]), stack = [0];
+      while (stack.length){
+        const cur = stack[stack.length - 1];
+        const opts = shuffle(walls.filter(w => (w.a === cur && !seen.has(w.b)) || (w.b === cur && !seen.has(w.a))));
+        if (!opts.length){ stack.pop(); continue; }
+        const w = opts[0], nx = w.a === cur ? w.b : w.a;
+        seen.add(nx); stack.push(nx); chosen.push(w);
+      }
+    } else { // cloud (random Kruskal) or bush (Kruskal biased toward branching)
+      const ws = shuffle(walls.slice());
+      if (texture === 'bush'){
+        const deg = new Array(W * W).fill(0);
+        ws.sort(() => Math.random() - 0.5);
+        for (let pass = 0; pass < 2; pass++) for (const w of ws){
+          if (find(w.a) === find(w.b)) continue;
+          if (pass === 0 && (deg[w.a] >= 2 || deg[w.b] >= 2) && Math.random() < 0.8) continue;
+          parent[find(w.a)] = find(w.b); deg[w.a]++; deg[w.b]++; chosen.push(w);
+        }
+      } else for (const w of ws){ if (find(w.a) !== find(w.b)){ parent[find(w.a)] = find(w.b); chosen.push(w); } }
+    }
+    for (const w of chosen){
+      if (w.h){ unlink(id(w.r, w.c + 1), id(w.r + 1, w.c + 1)); unlink(id(w.r, w.c + 2), id(w.r + 1, w.c + 2)); link(id(w.r, w.c + 1), id(w.r, w.c + 2)); link(id(w.r + 1, w.c + 1), id(w.r + 1, w.c + 2)); }
+      else { unlink(id(w.r + 1, w.c), id(w.r + 1, w.c + 1)); unlink(id(w.r + 2, w.c), id(w.r + 2, w.c + 1)); link(id(w.r + 1, w.c), id(w.r + 2, w.c)); link(id(w.r + 1, w.c + 1), id(w.r + 2, w.c + 1)); }
+    }
+    return links;
+  }
+  // Random 2×2 "flips" that keep one loop: reshape the texture without breaking validity.
+  function flipLoop(n, links, iters, preferTurns){
+    const id = (r, c) => r * n + c;
+    const countTurns = () => { const loop = linksToLoop(n, links); return loop ? turnsOf(loop).length : 0; };
+    let turns = preferTurns ? countTurns() : 0;
+    for (let k = 0; k < iters; k++){
+      const r = Math.floor(Math.random() * (n - 1)), c = Math.floor(Math.random() * (n - 1));
+      const a = id(r, c), b = id(r, c + 1), d = id(r + 1, c), e = id(r + 1, c + 1);
+      const top = links[a].has(b), bot = links[d].has(e), lef = links[a].has(d), rig = links[b].has(e);
+      let swap = null;
+      if (top && bot && !lef && !rig) swap = [[a, b], [d, e], [a, d], [b, e]];
+      else if (lef && rig && !top && !bot) swap = [[a, d], [b, e], [a, b], [d, e]];
+      if (!swap) continue;
+      const [x1, x2, y1, y2] = swap;
+      links[x1[0]].delete(x1[1]); links[x1[1]].delete(x1[0]); links[x2[0]].delete(x2[1]); links[x2[1]].delete(x2[0]);
+      links[y1[0]].add(y1[1]); links[y1[1]].add(y1[0]); links[y2[0]].add(y2[1]); links[y2[1]].add(y2[0]);
+      const loop = linksToLoop(n, links);
+      const nt = loop ? turnsOf(loop).length : -1;
+      if (!loop || (preferTurns && nt < turns && Math.random() < 0.85)){
+        links[y1[0]].delete(y1[1]); links[y1[1]].delete(y1[0]); links[y2[0]].delete(y2[1]); links[y2[1]].delete(y2[0]);
+        links[x1[0]].add(x1[1]); links[x1[1]].add(x1[0]); links[x2[0]].add(x2[1]); links[x2[1]].add(x2[0]);
+      } else turns = nt;
+    }
+    return links;
+  }
+  /* Markov-chain reshaping: a 2×2 flip either keeps one loop, or splits it in two — in which case a
+     second flip that rejoins the halves is applied. This walks across all loop shapes, and is biased
+     toward loops with more (or fewer) turns to set the look and feel. */
+  function wiggle(n, links, iters, wantTurns){
+    const id = (r, c) => r * n + c, N = n * n;
+    const sq = [];
+    for (let r = 0; r + 1 < n; r++) for (let c = 0; c + 1 < n; c++) sq.push([id(r, c), id(r, c + 1), id(r + 1, c), id(r + 1, c + 1)]);
+    const flipAt = ([a, b, d, e]) => {
+      const top = links[a].has(b), bot = links[d].has(e), lef = links[a].has(d), rig = links[b].has(e);
+      let x, y;
+      if (top && bot && !lef && !rig){ x = [[a, b], [d, e]]; y = [[a, d], [b, e]]; }
+      else if (lef && rig && !top && !bot){ x = [[a, d], [b, e]]; y = [[a, b], [d, e]]; }
+      else return false;
+      for (const [u, v] of x){ links[u].delete(v); links[v].delete(u); }
+      for (const [u, v] of y){ links[u].add(v); links[v].add(u); }
+      return true;
+    };
+    const label = () => { // component id per cell (cells have degree 2 everywhere)
+      const comp = new Int32Array(N).fill(-1); let k = 0;
+      for (let s = 0; s < N; s++){ if (comp[s] >= 0) continue; let prev = -1, cur = s; while (comp[cur] < 0){ comp[cur] = k; const nb = [...links[cur]]; const nx = nb[0] !== prev ? nb[0] : nb[1]; prev = cur; cur = nx; } k++; }
+      return { comp, k };
+    };
+    let turns = turnsOf(linksToLoop(n, links)).length;
+    for (let it = 0; it < iters; it++){
+      const s1 = sq[Math.floor(Math.random() * sq.length)];
+      if (!flipAt(s1)) continue;
+      let s2 = null;
+      const { comp, k } = label();
+      if (k > 2){ flipAt(s1); continue; }
+      if (k === 2){
+        const opts = sq.filter(([a, b, d, e]) => {
+          const top = links[a].has(b), bot = links[d].has(e), lef = links[a].has(d), rig = links[b].has(e);
+          if (top && bot && !lef && !rig) return comp[a] !== comp[d];
+          if (lef && rig && !top && !bot) return comp[a] !== comp[b];
+          return false;
+        });
+        if (!opts.length){ flipAt(s1); continue; }
+        s2 = opts[Math.floor(Math.random() * opts.length)];
+        flipAt(s2);
+      }
+      const loop = linksToLoop(n, links);
+      const nt = loop ? turnsOf(loop).length : -1;
+      const better = wantTurns > 0 ? nt >= turns : nt <= turns;
+      if (!loop || (!better && Math.random() < 0.9) || Math.abs(nt - Math.abs(wantTurns)) > Math.abs(turns - Math.abs(wantTurns)) + 2 && Math.random() < 0.9){
+        if (s2) flipAt(s2); flipAt(s1);
+      } else turns = nt;
+      if (wantTurns > 0 && turns >= wantTurns) break;
+    }
+    return links;
+  }
+  function linksToLoop(n, links){
+    const N = n * n, out = []; let prev = -1, cur = 0;
+    for (let k = 0; k < N; k++){
+      out.push([Math.floor(cur / n), cur % n]);
+      const nb = [...links[cur]];
+      if (nb.length !== 2) return null;
+      const nxt = nb[0] !== prev ? nb[0] : nb[1];
+      prev = cur; cur = nxt;
+      if (cur === 0 && k < N - 1) return null;
+    }
+    return cur === 0 ? out : null;
+  }
+
+  // Turn targets echo the book (≈ 70 turns on 10×10); the seed texture still shows through.
+  const PRESETS = {
+    easy:   { n: 8,  texture: 'river', turns: [30, 38], want: (r) => r.guessFree },
+    medium: { n: 10, texture: 'cloud', turns: [52, 62], want: (r) => r.guessFree },
+    hard:   { n: 10, texture: 'bush',  turns: [62, 74], want: (r) => !r.guessFree },
+  };
+  function generate(opts = {}){
+    const diff = opts.difficulty || 'medium', pr = PRESETS[diff];
+    const n = opts.size || pr.n;
+    const t0 = Date.now();
+    let fallback = null, tries = 0;
+    while (Date.now() - t0 < 9000){
+      tries++;
+      const target = pr.turns[0] + Math.floor(Math.random() * (pr.turns[1] - pr.turns[0] + 1));
+      const links = wiggle(n, blockLoop(n, pr.texture), 5000, target);
+      const loop = linksToLoop(n, links);
+      if (!loop) continue;
+      const turns = turnsOf(loop);
+      if (turns.length < 4) continue;
+      for (const parity of shuffle([0, 1])){
+        const circles = turns.filter((_, k) => k % 2 === parity).map(([r, c]) => [r, c]);
+        const puzzle = { size: n, circles };
+        const res = makeSolver(puzzle).count(2, 60000);
+        if (res.capped || res.count !== 1) continue;
+        const out = { puzzle, solution: loop, tries, nodes: res.nodes, guessFree: res.guessFree };
+        if (pr.want(res)) return out;
+        if (!fallback) fallback = out;
+      }
+      if (fallback && Date.now() - t0 > 6000) break;
+    }
+    return fallback;
+  }
+
+  function countSolutions(p, limit = 2){
+    const S = makeSolver(p), r = S.count(limit, 300000);
+    return { count: r.count, capped: r.capped, solution: r.solution ? loopOrder(S.G, r.solution) : null, guessFree: r.guessFree, nodes: r.nodes };
+  }
+
+  return { wiggle, blockLoop, linksToLoop, geometry, makeSolver, countSolutions, generate, loopOrder, turnsOf, alternates, edgesFromLoop };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+const svg = $('svg'), NS = 'http://www.w3.org/2000/svg', CS = 40, PAD = 4;
+const TURN_DOTS = true; // small dots on drawn turns outside circles — set false to remove
+let P = null, SOL = null, GEO = null, ST = null, circ = null, solved = false, custom = false, label = '';
+let checked = false, revealedEdges = new Set(), kbCur = null;
+const hist = new Shell.History(sync);
+const mk = (tag, attrs = {}, parent = svg) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const center = (i) => ({ x: PAD + (i % P.size) * CS + CS / 2, y: PAD + Math.floor(i / P.size) * CS + CS / 2 });
+const snap = () => ({ st: Array.from(ST), rev: [...revealedEdges] });
+const apply = (s) => { ST = s.st; revealedEdges = new Set(s.rev || []); };
+const indexCircles = () => { circ = new Uint8Array(P.size * P.size); P.circles.forEach(([r, c]) => circ[r * P.size + c] = 1); };
+
+function build(){
+  const n = P.size, W = PAD * 2 + n * CS;
+  GEO = Engine.geometry(n); indexCircles();
+  svg.setAttribute('viewBox', `0 0 ${W} ${W}`); svg.innerHTML = '';
+  mk('rect', { x: PAD, y: PAD, width: n * CS, height: n * CS, class: 'bg' });
+  mk('rect', { id: 'cur', class: 'cur', width: CS, height: CS, x: -99, y: -99 });
+  const g = mk('g', { class: 'gl' });
+  for (let k = 1; k < n; k++){ mk('line', { x1: PAD + k * CS, y1: PAD, x2: PAD + k * CS, y2: PAD + n * CS }, g); mk('line', { x1: PAD, y1: PAD + k * CS, x2: PAD + n * CS, y2: PAD + k * CS }, g); }
+  mk('rect', { x: PAD, y: PAD, width: n * CS, height: n * CS, class: 'frame-r' });
+  mk('g', { id: 'rings' }); mk('g', { id: 'segs' }); mk('g', { id: 'dots' });
+}
+// Edges along a straight run from square a to square b (a fast drag can skip squares); [] if not in line.
+function straightSteps(a, b){
+  const n = P.size, ra = Math.floor(a / n), ca = a % n, rb = Math.floor(b / n), cb = b % n, out = [];
+  if (ra !== rb && ca !== cb) return out;
+  const step = ra === rb ? Math.sign(cb - ca) : Math.sign(rb - ra) * n;
+  for (let i = a; i !== b; i += step) out.push(edgeBetween(i, i + step));
+  return out;
+}
+function edgeBetween(i, j){ for (let d = 0; d < 4; d++){ const e = GEO.cellEdge[i * 4 + d]; if (e >= 0 && (GEO.ends[e * 2] === j || GEO.ends[e * 2 + 1] === j)) return e; } return -1; }
+
+function analyse(){
+  const n = P.size, N = n * n, badCells = new Set(), badEdges = new Set();
+  const on = (i, d) => { const e = GEO.cellEdge[i * 4 + d]; return e >= 0 && ST[e] === 1; };
+  const deg = (i) => [0, 1, 2, 3].filter(d => on(i, d)).length;
+  for (let i = 0; i < N; i++){ if (deg(i) > 2) badCells.add(i); if (circ[i] && ((on(i, 0) && on(i, 2)) || (on(i, 1) && on(i, 3)))) badCells.add(i); }
+  const isTurn = (i) => (on(i, 0) || on(i, 2)) && (on(i, 1) || on(i, 3)) && deg(i) === 2;
+  for (let i = 0; i < N; i++){
+    if (!isTurn(i)) continue;
+    for (const d of [1, 2]){
+      if (!on(i, d)) continue;
+      const path = [GEO.cellEdge[i * 4 + d]]; let z = i + (d === 1 ? 1 : n);
+      while (on(z, d) && !isTurn(z) && !circ[z]){ path.push(GEO.cellEdge[z * 4 + d]); z += d === 1 ? 1 : n; }
+      if (isTurn(z) && circ[i] === circ[z]) path.forEach(e => badEdges.add(e));
+    }
+  }
+  const seen = new Uint8Array(N);
+  for (let i = 0; i < N; i++){
+    if (seen[i] || deg(i) !== 2) continue;
+    let prev = -1, cur = i, cells = [], closed = false;
+    while (true){
+      seen[cur] = 1; cells.push(cur);
+      const nb = [0, 1, 2, 3].filter(d => on(cur, d)).map(d => { const e = GEO.cellEdge[cur * 4 + d]; return GEO.ends[e * 2] === cur ? GEO.ends[e * 2 + 1] : GEO.ends[e * 2]; });
+      if (nb.length !== 2) break;
+      const nx = nb[0] !== prev ? nb[0] : nb[1];
+      if (nx === i){ closed = true; break; } if (seen[nx]) break;
+      prev = cur; cur = nx;
+    }
+    if (closed && cells.length < N) for (let k = 0; k < cells.length; k++) badEdges.add(edgeBetween(cells[k], cells[(k + 1) % cells.length]));
+  }
+  return { badCells, badEdges };
+}
+function paint(){
+  const n = P.size, creator = Shell.creatorOn();
+  const { badCells, badEdges } = creator || solved ? { badCells: new Set(), badEdges: new Set() } : analyse();
+  const rings = $('rings'); rings.innerHTML = '';
+  for (let i = 0; i < n * n; i++) if (circ[i]){ const { x, y } = center(i); mk('circle', { cx: x, cy: y, r: CS * .32, class: 'ring' }, rings); }
+  const segs = $('segs'), dots = $('dots'); segs.innerHTML = ''; dots.innerHTML = '';
+  const sol = SOL && (checked || Shell.settings.autocheck) && !solved ? Engine.edgesFromLoop(n, SOL) : null;
+  for (let e = 0; e < GEO.E; e++){
+    const a = center(GEO.ends[e * 2]), b = center(GEO.ends[e * 2 + 1]), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (ST[e] === 1){
+      mk('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'seg' + (badEdges.has(e) ? ' bad' : '') }, segs);
+      if (sol && sol[e] !== 1) mk('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'wrongseg' }, dots);
+      if (revealedEdges.has(e)) mk('circle', { cx: mx, cy: my, r: 3, class: 'rdot' }, dots);
+    } else if (ST[e] === 0){
+      mk('path', { d: `M${mx - 4} ${my - 4}L${mx + 4} ${my + 4}M${mx + 4} ${my - 4}L${mx - 4} ${my + 4}`, class: 'xm' }, segs);
+      if (sol && sol[e] === 1) mk('circle', { cx: mx, cy: my, r: 8, class: 'wrongseg' }, dots);
+    }
+  }
+  badCells.forEach(i => { const { x, y } = center(i); mk('circle', { cx: x + CS / 2 - 6, cy: y - CS / 2 + 6, r: 3.2, class: 'cdot' }, dots); });
+  if (TURN_DOTS && !creator){
+    const on = (i, d) => { const e = GEO.cellEdge[i * 4 + d]; return e >= 0 && ST[e] === 1; };
+    for (let i = 0; i < n * n; i++){
+      if (circ[i]) continue;
+      const v = on(i, 0) || on(i, 2), h = on(i, 1) || on(i, 3);
+      if (v && h && [0, 1, 2, 3].filter(d => on(i, d)).length === 2){ const { x, y } = center(i); mk('circle', { cx: x, cy: y, r: 3.6, class: 'tdot' }, dots); }
+    }
+  }
+  const cr = $('cur');
+  if (kbCur !== null && !solved && !creator){ const { x, y } = center(kbCur); cr.setAttribute('x', x - CS / 2); cr.setAttribute('y', y - CS / 2); } else cr.setAttribute('x', -99);
+  $('board').classList.toggle('solved', solved);
+  if (!creator) info(`${label} · ${ST.filter(v => v === 1).length}/${n * n} segments`);
+}
+// The finished loop as a circuit: a pulse travels it once; circles light up as it passes.
+function runCurrent(){
+  if (Shell.settings.reduceMotion) return 50;
+  const loop = Engine.loopOrder(GEO, ST.map(v => v === 1 ? 1 : 0)); if (!loop) return 50;
+  const n = P.size, pts = [...loop, loop[0]].map(([r, c]) => center(r * n + c));
+  const d = pts.map((p, k) => (k ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
+  const path = mk('path', { d, class: 'current' }, $('dots'));
+  const len = path.getTotalLength(), tail = CS * 2.2, T = 1600;
+  path.style.strokeDasharray = `${tail} ${len + tail}`; path.style.strokeDashoffset = `${len + tail}`;
+  path.style.animation = 'none'; void path.getBBox();
+  path.animate([{ strokeDashoffset: len + tail }, { strokeDashoffset: 0 }], { duration: T, easing: 'linear', fill: 'forwards' });
+  const order = new Map(loop.map(([r, c], k) => [r * n + c, k]));
+  svg.querySelectorAll('#rings .ring').forEach(el => {
+    const i = Math.floor((+el.getAttribute('cy') - PAD) / CS) * n + Math.floor((+el.getAttribute('cx') - PAD) / CS);
+    el.style.setProperty('--d', `${Math.round(order.get(i) / loop.length * T)}ms`); el.classList.add('lit');
+  });
+  setTimeout(() => path.remove(), T + 300);
+  return T + 350;
+}
+function complete(){ const loop = Engine.loopOrder(GEO, ST.map(v => v === 1 ? 1 : 0)); return !!loop && Engine.alternates(loop, P.size, circ); }
+function changed(){
+  paint(); sync();
+  if (!solved && complete()){
+    solved = true; paint(); sync();
+    const delay = runCurrent();
+    Shell.win({ cells: [], custom, delay });
+  } else persist();
+}
+function sync(){ const live = !!P && !solved && !Shell.creatorOn(); Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live }); }
+function persist(){ if (P && !solved && !Shell.creatorOn()) Shell.save({ P, SOL, ST, hist: hist.toJSON(), rev: [...revealedEdges], custom, label }); }
+function load(p, sol, lbl, isCustom = false){
+  P = p; SOL = sol || null; custom = isCustom; label = lbl;
+  build(); ST = new Array(GEO.E).fill(-1);
+  solved = false; checked = false; revealedEdges = new Set(); kbCur = null;
+  hist.clear(); timer.reset(); paint(); sync(); persist();
+}
+
+/* --- input --- */
+function locate(e){
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const n = P.size, fx = (p.x - PAD) / CS, fy = (p.y - PAD) / CS;
+  if (fx < 0 || fy < 0 || fx >= n || fy >= n) return null;
+  const c = Math.floor(fx), r = Math.floor(fy), ox = fx - c, oy = fy - r;
+  let edge = -1; const m = Math.min(ox, 1 - ox, oy, 1 - oy);
+  if (m < 0.24){ const d = m === oy ? 0 : m === 1 - ox ? 1 : m === 1 - oy ? 2 : 3; edge = GEO.cellEdge[(r * n + c) * 4 + d]; }
+  return { cell: r * n + c, edge };
+}
+let drag = null;
+svg.addEventListener('contextmenu', (e) => e.preventDefault());
+svg.addEventListener('pointerdown', (e) => {
+  if (!P || Shell.isPaused()) return;
+  const L = locate(e); if (!L) return;
+  if (Shell.creatorOn()){ toggleCircle(L.cell); return; }
+  if (solved) return;
+  e.preventDefault(); kbCur = null;
+  drag = { from: L.cell, startEdge: L.edge, moved: false, mode: null, pushed: false, right: e.button === 2, long: null, done: false };
+  if (e.pointerType !== 'mouse' && L.edge >= 0) drag.long = setTimeout(() => { if (drag && !drag.moved){ drag.done = true; toggleEdge(L.edge, 0); } }, 430);
+  try { svg.setPointerCapture(e.pointerId); } catch {}
+});
+svg.addEventListener('pointermove', (e) => {
+  if (!drag || drag.right || drag.done) return;
+  const L = locate(e); if (!L || L.cell === drag.from) return;
+  const steps = straightSteps(drag.from, L.cell); drag.from = L.cell;
+  if (!steps.length) return;
+  clearTimeout(drag.long);
+  if (!drag.pushed){ hist.push(snap()); drag.pushed = true; Shell.ensureRunning(); }
+  for (const e1 of steps){ if (drag.mode === null) drag.mode = ST[e1] === 1 ? -1 : 1; ST[e1] = drag.mode; revealedEdges.delete(e1); }
+  drag.moved = true; checked = false; paint();
+});
+const endDrag = () => {
+  if (!drag) return; clearTimeout(drag.long);
+  const d = drag; drag = null;
+  if (d.done) return;
+  if (d.moved){ Shell.ensureRunning(); changed(); return; }
+  if (d.startEdge >= 0) toggleEdge(d.startEdge, d.right ? 0 : 1);
+};
+svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', () => { if (drag){ clearTimeout(drag.long); drag = null; changed(); } });
+function toggleEdge(e, v){
+  hist.push(snap()); ST[e] = ST[e] === v ? -1 : v; revealedEdges.delete(e); checked = false;
+  Shell.ensureRunning(); changed();
+}
+document.addEventListener('keydown', (e) => {
+  if (!P || solved || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('textarea,input') || document.querySelector('dialog[open]') || Shell.isPaused() || Shell.creatorOn()) return;
+  const dir = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }[e.key];
+  if (dir === undefined) return;
+  e.preventDefault();
+  const n = P.size; if (kbCur === null){ kbCur = 0; paint(); return; }
+  const r = Math.floor(kbCur / n) + [-1, 0, 1, 0][dir], c = kbCur % n + [0, 1, 0, -1][dir];
+  if (r < 0 || c < 0 || r >= n || c >= n) return;
+  const edge = GEO.cellEdge[kbCur * 4 + dir];
+  kbCur = r * n + c;
+  if (e.shiftKey) toggleEdge(edge, 1); else paint();
+});
+
+Shell.init({
+  id: 'circular', title: 'Alternator',
+  creator: 'Place circles and test whether exactly one loop fits',
+  async onNew(d){
+    const res = await Shell.job('generate', { difficulty: d });
+    if (!res) throw new Error('no puzzle');
+    load(res.puzzle, res.solution, `${res.puzzle.size}×${res.puzzle.size} · ${res.puzzle.circles.length} circles`);
+  },
+  onResume(s){ P = s.P; SOL = s.SOL; custom = s.custom; label = s.label; build(); ST = s.ST; revealedEdges = new Set(s.rev || []); solved = false; checked = false; hist.load(s.hist); paint(); sync(); },
+  hasProgress: () => !!ST && ST.some(v => v !== -1),
+  isSolved: () => solved,
+  onUndo(){ const s = hist.undo(snap()); if (s){ apply(s); checked = false; changed(); } },
+  onRedo(){ const s = hist.redo(snap()); if (s){ apply(s); checked = false; changed(); } },
+  onCheck(){
+    if (!ensureSolution()) return toast('No unique solution to check against', 'bad');
+    const sol = Engine.edgesFromLoop(P.size, SOL);
+    const w = ST.reduce((a, v, e) => a + ((v === 1 && sol[e] !== 1) || (v === 0 && sol[e] === 1) ? 1 : 0), 0);
+    checked = true; paint(); toast(w ? `${w} mark${w > 1 ? 's are' : ' is'} wrong` : 'Everything so far is right', w ? 'bad' : '');
+  },
+  onHint(){
+    if (!ensureSolution()) return toast('No unique solution', 'bad');
+    const sol = Engine.edgesFromLoop(P.size, SOL), wrong = [];
+    ST.forEach((v, e) => { if ((v === 1 && sol[e] !== 1) || (v === 0 && sol[e] === 1)) wrong.push(e); });
+    if (wrong.length){ checked = true; paint(); return toast(`Fix ${wrong.length === 1 ? 'the marked piece' : `the ${wrong.length} marked pieces`} first`, 'bad'); }
+    const S = Engine.makeSolver(P), t = new Int8Array(GEO.E).fill(-1);
+    ST.forEach((v, e) => { if (v === 1) t[e] = 1; else if (v === 0) t[e] = 0; });
+    S.propagate(t);
+    let pool = []; t.forEach((v, e) => { if (v === 1 && ST[e] !== 1) pool.push(e); });
+    if (!pool.length) sol.forEach((v, e) => { if (v === 1 && ST[e] !== 1) pool.push(e); });
+    if (!pool.length) return;
+    const touches = (e) => [GEO.ends[e * 2], GEO.ends[e * 2 + 1]].some(i => [0, 1, 2, 3].some(d => { const x = GEO.cellEdge[i * 4 + d]; return x >= 0 && ST[x] === 1; }));
+    const near = pool.filter(touches); if (near.length) pool = near;
+    const e = pool[Math.floor(Math.random() * pool.length)];
+    hist.push(snap()); ST[e] = 1; revealedEdges.add(e); Shell.ensureRunning(); changed();
+  },
+  onReveal(){
+    if (!ensureSolution()) return toast('No unique solution', 'bad');
+    hist.push(snap()); const sol = Engine.edgesFromLoop(P.size, SOL);
+    ST = Array.from(sol, (v, e) => { if (v === 1 && ST[e] !== 1) revealedEdges.add(e); return v === 1 ? 1 : -1; });
+    checked = false; changed();
+  },
+  onRestart(){ hist.push(snap()); ST = ST.map(() => -1); revealedEdges.clear(); checked = false; changed(); },
+  onSettings(){ if (P) paint(); },
+  onCreator(on){
+    if (on){ timer.stop(); creatorBase = JSON.stringify(P); creatorCheck(); }
+    else { clearTimeout(ct); if (JSON.stringify(P) !== creatorBase){ load(JSON.parse(JSON.stringify(P)), null, 'Custom puzzle', true); return; } } // edited circles make it a custom puzzle
+    paint(); sync();
+  },
+});
+function ensureSolution(){
+  if (SOL) return SOL;
+  const r = Engine.countSolutions(P, 2), unique = r.count === 1 && !r.capped; // a capped search proves nothing
+  if (unique) SOL = r.solution;
+  return unique ? SOL : null;
+}
+
+/* --- creator --- */
+let ct = null, creatorBase = '';
+function toggleCircle(i){
+  const n = P.size, r = Math.floor(i / n), c = i % n, k = P.circles.findIndex(([a, b]) => a === r && b === c);
+  if (k >= 0) P.circles.splice(k, 1); else P.circles.push([r, c]);
+  indexCircles(); SOL = null; paint(); creatorCheck();
+}
+function creatorCheck(){
+  clearTimeout(ct);
+  ct = setTimeout(() => {
+    const r = Engine.countSolutions(P, 2);
+    if (r.capped) info('Creator · too open to decide — add circles');
+    else if (r.count === 0) info('Creator · no loop fits these circles');
+    else if (r.count > 1) info('Creator · more than one loop fits');
+    else { SOL = r.solution; info(`Creator · unique loop · ${r.guessFree ? 'pure deduction' : 'needs a what-if'}`); }
+  }, 150);
+}
+$('btnExport').onclick = () => { $('jsonBox').value = JSON.stringify({ size: P.size, circles: P.circles }, null, 2); $('jsonBox').select(); };
+$('btnImport').onclick = () => {
+  try { const o = JSON.parse($('jsonBox').value); if (typeof o.size !== 'number' || !Array.isArray(o.circles)) throw new Error('needs size and circles');
+    const n = o.size; if (!Number.isInteger(n) || n < 4 || n > 12) throw new Error('size must be a whole number from 4 to 12');
+    const seen = new Set(), circles = [];
+    for (const q of o.circles){ const r = +q?.[0], c = +q?.[1]; if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0 || r >= n || c >= n) throw new Error('a circle lies outside the grid'); if (!seen.has(r + ',' + c)){ seen.add(r + ',' + c); circles.push([r, c]); } }
+    P = { size: n, circles }; SOL = null; build(); ST = new Array(GEO.E).fill(-1); paint(); creatorCheck();
+  } catch (err){ toast('Import failed: ' + err.message, 'bad'); }
+};
+$('btnPlay').onclick = () => { const p = JSON.parse(JSON.stringify(P)); Shell.setCreator(false); load(p, null, 'Custom puzzle', true); };
+</script>
+</body>
+</html>

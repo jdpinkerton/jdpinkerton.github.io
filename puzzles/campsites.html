@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Campsites</title>
+  <meta name="color-scheme" content="light dark" />
+  <script>try{const s=JSON.parse(localStorage.getItem('puzzles-settings')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.dataset.theme=s.theme}catch{}</script>
+  <style>
+    /* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+    :root{
+      --bg:#ffffff; --fg:#121212; --muted:#6e6e73; --faint:#8a8a8f;
+      --line:#d3d6da; --frame:#121212; --given:#eef0f2; --hover:#f4f5f6;
+      --sel:#ffd84d; --rel:#c9e3fb; --sel-fg:#121212;
+      --good:#3a8f57; --bad:#d23b3b; --bad-soft:rgba(210,59,59,.12);
+      --btn:#121212; --btn-fg:#ffffff; --scrim:rgba(255,255,255,.72); --shadow:0 10px 40px rgba(0,0,0,.16);
+      --font:"Libre Franklin","Franklin Gothic Medium","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+    }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    } }
+    :root[data-theme="dark"]{
+      --bg:#121213; --fg:#f2f2f3; --muted:#a1a1a6; --faint:#6c6c71;
+      --line:#3a3a3c; --frame:#d7d7da; --given:#232326; --hover:#1c1c1e;
+      --sel:#c9a227; --rel:#26415c; --sel-fg:#121212;
+      --good:#5cb878; --bad:#ff6b63; --bad-soft:rgba(255,107,99,.16);
+      --btn:#f2f2f3; --btn-fg:#121213; --scrim:rgba(18,18,19,.78); --shadow:0 10px 40px rgba(0,0,0,.6);
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; background:var(--bg); color:var(--fg); }
+    body{ font-family:var(--font); min-height:100vh; display:flex; flex-direction:column; -webkit-tap-highlight-color:transparent; }
+    button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; padding:0; }
+    button:disabled{ opacity:.35; cursor:default; }
+    :focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+    /* header bar */
+    .bar{ display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; height:52px; padding:0 8px; border-bottom:1px solid var(--line); }
+    .bar h1{ margin:0; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; text-align:center; white-space:nowrap; }
+    .bar > :first-child{ justify-self:start; } .bar > :last-child{ justify-self:end; }
+    .bar .icons{ display:flex; gap:2px; }
+    .ibtn{ width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+    .ibtn:hover{ background:var(--hover); }
+    a.ibtn{ color:inherit; }
+    .ibtn svg{ width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+    /* meta row: difficulty tabs + clock */
+    .wrap{ width:min(var(--w,560px), 100%); margin:0 auto; padding:0 12px; }
+    .meta{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 0 6px; }
+    .tabs{ display:flex; gap:18px; }
+    .tabs button{ font-size:14px; font-weight:600; color:var(--muted); padding:6px 0; border-bottom:2px solid transparent; }
+    .tabs button[aria-pressed="true"]{ color:var(--fg); border-color:var(--fg); }
+    .clock{ display:flex; align-items:center; gap:2px; font-weight:700; font-variant-numeric:tabular-nums; font-size:15px; }
+    .clock .ibtn{ width:32px; height:32px; } .clock .ibtn svg{ width:16px; height:16px; }
+    .info{ font-size:13px; color:var(--muted); min-height:18px; padding-bottom:6px; }
+    .hide-timer .clock #timer{ visibility:hidden; }
+
+    /* stage */
+    .stage{ position:relative; display:grid; justify-items:center; gap:16px; padding:10px 0 6px; }
+    .veil{ position:absolute; inset:-6px; display:none; place-items:center; align-content:center; gap:14px; background:var(--scrim);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); z-index:30; font-weight:700; text-align:center; }
+    .busy .veil.busy-veil, .paused .veil.pause-veil{ display:grid; }
+    .spinner{ width:26px; height:26px; border:3px solid var(--line); border-top-color:var(--fg); border-radius:50%; animation:spin .8s linear infinite; }
+    @keyframes spin{ to{ transform:rotate(360deg); } }
+
+    /* actions */
+    .actions{ display:flex; justify-content:center; gap:10px; padding:14px 0 22px; position:relative; }
+    .pill{ min-width:92px; height:42px; padding:0 18px; border-radius:999px; border:1px solid var(--line); font-weight:650; font-size:15px; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+    .pill:hover:not(:disabled){ border-color:var(--fg); }
+    .pill.solid{ background:var(--btn); color:var(--btn-fg); border-color:var(--btn); }
+    .pill svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .menu-pop{ position:absolute; bottom:64px; right:50%; transform:translateX(calc(50% + 70px)); min-width:190px; background:var(--bg); border:1px solid var(--line); border-radius:12px;
+      box-shadow:var(--shadow); padding:6px; display:none; z-index:40; }
+    .menu-pop.open{ display:block; }
+    .menu-pop button{ display:block; width:100%; text-align:left; padding:10px 12px; border-radius:8px; font-size:15px; font-weight:550; }
+    .menu-pop button:hover{ background:var(--hover); }
+    .menu-pop hr{ border:0; border-top:1px solid var(--line); margin:4px 0; }
+
+    /* pads (letter / number entry) */
+    .pad{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; }
+    .pad button{ min-width:44px; height:52px; padding:0 10px; border-radius:6px; background:var(--given); font-weight:750; font-size:18px; }
+    .pad button:hover{ filter:brightness(.96); }
+    .pad button.on{ background:var(--fg); color:var(--bg); }
+
+    /* toast */
+    .toast{ position:absolute; top:6px; left:50%; transform:translate(-50%,-6px); background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:14px;
+      padding:10px 14px; border-radius:6px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:35; white-space:nowrap; max-width:92vw; overflow:hidden; text-overflow:ellipsis; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+    .toast.bad{ background:var(--bad); color:#fff; }
+
+    /* dialogs */
+    dialog{ border:0; padding:0; background:var(--bg); color:var(--fg); border-radius:10px; box-shadow:var(--shadow); width:min(460px, calc(100vw - 24px)); max-height:min(88vh, 760px); }
+    dialog::backdrop{ background:var(--scrim); }
+    .dlg{ padding:22px 22px 24px; position:relative; }
+    .dlg:focus{ outline:none; }
+    .dlg h2{ margin:0 0 4px; font-size:1.55rem; font-weight:800; letter-spacing:-.01em; }
+    .dlg h3{ margin:18px 0 6px; font-size:.95rem; font-weight:750; }
+    .dlg p, .dlg li{ font-size:15px; line-height:1.5; }
+    .dlg .sub{ color:var(--muted); margin:0 0 10px; }
+    .dlg ul{ padding-left:1.15em; margin:6px 0; }
+    .dlg .x{ position:absolute; top:10px; right:10px; }
+    .dlg .row{ display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+    .dlg .example{ display:flex; justify-content:center; margin:10px 0 4px; }
+    .dlg .example svg{ width:200px; height:auto; }
+    .dlg kbd{ font:600 12px ui-monospace,Menlo,Consolas,monospace; padding:1px 5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; }
+    .stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; margin:8px 0 4px; }
+    .stats b{ display:block; font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats span{ font-size:12px; color:var(--muted); }
+    .stat-table{ width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:15px; }
+    .stat-table th, .stat-table td{ padding:8px 4px; text-align:right; border-bottom:1px solid var(--line); }
+    .stat-table th:first-child, .stat-table td:first-child{ text-align:left; }
+    .stat-table th{ font-size:12px; color:var(--muted); font-weight:650; }
+    .setting{ display:flex; justify-content:space-between; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid var(--line); }
+    .setting b{ display:block; font-size:15px; }
+    .setting small{ color:var(--muted); font-size:13px; }
+    .switch{ width:40px; height:24px; border-radius:12px; background:var(--line); position:relative; flex:none; transition:background .15s; }
+    .switch::after{ content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+    .switch[aria-checked="true"]{ background:var(--good); }
+    .switch[aria-checked="true"]::after{ left:19px; }
+    .choice{ display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+    .choice button{ padding:6px 10px; font-size:13px; font-weight:600; }
+    .choice button[aria-pressed="true"]{ background:var(--fg); color:var(--bg); }
+
+    /* creator panel */
+    .io{ display:none; gap:8px; padding:0 0 22px; }
+    .io.open{ display:grid; }
+    .io textarea{ width:100%; min-height:110px; font:12px ui-monospace,Menlo,Consolas,monospace; color:var(--fg); background:var(--given); border:1px solid var(--line); border-radius:8px; padding:10px; }
+    .io .note{ font-size:13px; color:var(--muted); }
+    .io .row{ display:flex; gap:8px; flex-wrap:wrap; }
+    .io .pill{ height:36px; min-width:0; font-size:14px; }
+
+    /* ===== shared board vocabulary ===== */
+    .grid{ display:grid; background:var(--line); gap:1px; border:2px solid var(--frame); user-select:none; -webkit-user-select:none; touch-action:none; }
+    .sq{ background:var(--bg); display:grid; place-items:center; font-weight:700; color:var(--fg); position:relative; cursor:pointer; }
+    .sq.given{ background:var(--given); cursor:default; }
+    .sq.rel{ background:var(--rel); }
+    .sq.sel{ background:var(--sel); color:var(--sel-fg); }
+    .sq.given.rel{ background:color-mix(in srgb,var(--rel) 70%,var(--given)); }
+    .mark-x{ color:var(--faint); font-weight:400; }
+    .mark-dot::before{ content:''; width:18%; aspect-ratio:1; border-radius:50%; background:var(--faint); }
+    .sq.conflict::after{ content:''; position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--bad); }
+    .sq.wrong{ color:var(--bad); }
+    .sq.wrong .slash{ position:absolute; inset:0; background:linear-gradient(to top right, transparent calc(50% - 1px), var(--bad) calc(50% - 1px), var(--bad) calc(50% + 1px), transparent calc(50% + 1px)); opacity:.75; pointer-events:none; }
+    .sq.revealed .tri{ position:absolute; top:0; right:0; width:0; height:0; border-left:9px solid transparent; border-top:9px solid #3d7dd8; }
+    .sq.hinted{ box-shadow:inset 0 0 0 2px var(--fg); }
+    .clue{ display:grid; place-items:center; font-weight:750; color:var(--fg); position:relative; }
+    .clue.done{ color:var(--faint); }
+    .clue.over{ color:var(--bad); }
+    .pop{ animation:pop .12s ease-out; }
+    @keyframes pop{ 50%{ transform:scale(1.12); } }
+    .shake{ animation:shake .35s ease; }
+    @keyframes shake{ 20%{ transform:translateX(-5px);} 40%{ transform:translateX(5px);} 60%{ transform:translateX(-3px);} 80%{ transform:translateX(3px);} }
+    .ripple{ animation:ripple .5s ease both; animation-delay:var(--d,0ms); }
+    @keyframes ripple{ 40%{ transform:scale(1.14); background:color-mix(in srgb,var(--good) 30%,var(--bg)); } }
+    .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after{ animation:none !important; transition:none !important; }
+    @media (max-width:420px){ .tabs{ gap:12px; } .pill{ min-width:0; padding:0 14px; } }
+
+    .camp{ --n:10; --cell:clamp(27px, calc((100vw - 40px) / (var(--n) + 1)), 46px);
+      display:grid; grid-template-columns:calc(var(--cell) * .9) auto; grid-template-rows:calc(var(--cell) * .9) auto; }
+    .camp .grid{ grid-row:2; grid-column:2; grid-template-columns:repeat(var(--n), var(--cell)); grid-auto-rows:var(--cell); }
+    .camp .clues{ display:grid; gap:1px; padding:2px; }
+    .camp .clues.top{ grid-row:1; grid-column:2; grid-template-columns:repeat(var(--n), var(--cell)); }
+    .camp .clues.left{ grid-row:2; grid-column:1; grid-template-rows:repeat(var(--n), var(--cell)); }
+    .camp .clue{ font-size:calc(var(--cell) * .46); cursor:pointer; }
+    .camp .clue.rel{ text-decoration:underline; text-underline-offset:4px; text-decoration-thickness:2px; }
+    .tree::before{ content:''; width:62%; height:72%; background:var(--tree);
+      clip-path:polygon(50% 0, 78% 34%, 66% 34%, 92% 66%, 58% 66%, 58% 100%, 42% 100%, 42% 66%, 8% 66%, 34% 34%, 22% 34%); }
+    .tent::before{ content:''; width:64%; height:56%; background:var(--tent); clip-path:polygon(50% 0, 100% 100%, 62% 100%, 50% 62%, 38% 100%, 0 100%); }
+    :root{ --tree:#2f7d3b; --tent:#c26a0a; }
+    @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --tree:#6cbf72; --tent:#f0a33a; } }
+    :root[data-theme="dark"]{ --tree:#6cbf72; --tent:#f0a33a; }
+    .creator .camp .clue{ color:var(--muted); outline:1px dashed var(--line); outline-offset:-2px; }
+    .creator .camp .sq{ cursor:cell; }
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap" style="--w:560px">
+  <main class="stage">
+    <div class="camp" id="board" aria-label="Campsites grid">
+      <div class="clues top" id="cTop"></div><div class="clues left" id="cLeft"></div>
+      <div class="grid" id="grid" role="grid"></div>
+    </div>
+  </main>
+  <div class="io" id="io">
+    <div class="note">Click squares to add or remove trees. Right-click places a tent (for “Counts from tents”). Click a number to raise it, Shift-click to lower it.</div>
+    <div class="row"><button class="pill" id="btnCounts">Counts from tents</button><button class="pill" id="btnExport">Export JSON</button><button class="pill" id="btnImport">Import JSON</button><button class="pill" id="btnPlay">Play this puzzle</button></div>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<template id="help-body">
+  <p class="sub">Pitch a tent for every tree.</p>
+  <ul>
+    <li>Each tree has its own tent directly beside it — above, below, left or right.</li>
+    <li>Tents never touch each other, not even diagonally.</li>
+    <li>The numbers show how many tents are in each row and column.</li>
+  </ul>
+  <div class="example"><svg viewBox="0 0 120 92" aria-label="Example">
+    <g fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"><path d="M20 8h80v80H20zM40 8v80M60 8v80M80 8v80M20 28h80M20 48h80M20 68h80"/></g>
+    <g font-size="11" font-weight="800" fill="currentColor" text-anchor="middle"><text x="10" y="22">2</text><text x="10" y="42">0</text><text x="10" y="62">1</text><text x="10" y="82">1</text></g>
+    <g fill="var(--tree)"><path d="M50 10l7 8h-3l6 8h-8v4h-4v-4h-8l6-8h-3z"/><path d="M70 30l7 8h-3l6 8h-8v4h-4v-4h-8l6-8h-3z"/><path d="M50 50l7 8h-3l6 8h-8v4h-4v-4h-8l6-8h-3z"/><path d="M70 70l7 8h-3l6 8h-8v4h-4v-4h-8l6-8h-3z"/></g>
+    <g fill="var(--tent)"><path d="M30 12l8 13h-5l-3-4-3 4h-5z"/><path d="M70 12l8 13h-5l-3-4-3 4h-5z"/><path d="M30 52l8 13h-5l-3-4-3 4h-5z"/><path d="M90 72l8 13h-5l-3-4-3 4h-5z"/></g>
+  </svg></div>
+  <h3>Playing</h3>
+  <ul>
+    <li>Tap a square: tent → grass (·) → blank. Right-click or long-press marks grass. Drag to paint grass.</li>
+    <li>Tap a number to fill the rest of its line with grass.</li>
+    <li>Keyboard: arrows move, <kbd>Space</kbd> tent, <kbd>X</kbd> grass, <kbd>⌫</kbd> erase.</li>
+  </ul>
+</template>
+
+<script id="engine">
+const Engine = (() => {
+  // Puzzle: {size, trees:[[r,c]], rowCounts:[], colCounts:[]}. Solution: list of tent [r,c].
+  // Rules (as in the book): every tree has its own tent orthogonally next to it (a one-to-one pairing),
+  // tents never touch each other — not even diagonally — and the edge numbers count tents per line.
+  const ORTHO = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const KING = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  function setup(p){
+    const n = p.size, N = n * n;
+    const tree = new Uint8Array(N);
+    for (const [r, c] of p.trees) tree[r * n + c] = 1;
+    const cand = new Uint8Array(N);               // cells that could hold a tent
+    const treeNbrs = [];                          // per tree: neighbouring candidate cells
+    for (const [r, c] of p.trees){
+      const list = [];
+      for (const [dr, dc] of ORTHO){ const rr = r + dr, cc = c + dc; if (rr >= 0 && cc >= 0 && rr < n && cc < n && !tree[rr * n + cc]){ cand[rr * n + cc] = 1; list.push(rr * n + cc); } }
+      treeNbrs.push(list);
+    }
+    return { n, N, tree, cand, treeNbrs };
+  }
+
+  // Bipartite matching: can every tree be paired with a distinct adjacent cell that is (or may be) a tent?
+  function matchable(S, ok){
+    const owner = new Int32Array(S.N).fill(-1);
+    const T = S.treeNbrs.length;
+    for (let t = 0; t < T; t++){
+      const seen = new Uint8Array(S.N);
+      const aug = (u) => {
+        for (const v of S.treeNbrs[u]){
+          if (!ok(v) || seen[v]) continue; seen[v] = 1;
+          if (owner[v] === -1 || aug(owner[v])){ owner[v] = u; return true; }
+        }
+        return false;
+      };
+      if (!aug(t)) return false;
+    }
+    return true;
+  }
+
+  /* Exact count of tent layouts (up to `limit`). Row-major search over candidate cells with
+     line-count bounds, the no-touch rule, "every tree still reachable", and a final pairing check. */
+  function countSolutions(p, limit = 2){
+    const S = setup(p), n = S.n;
+    const cells = []; for (let i = 0; i < S.N; i++) if (S.cand[i]) cells.push(i);
+    const restRow = new Int32Array(n), restCol = new Int32Array(n);
+    for (const i of cells){ restRow[Math.floor(i / n)]++; restCol[i % n]++; }
+    // trees whose last candidate neighbour (in search order) is cell i → check them after deciding i
+    const pos = new Int32Array(S.N).fill(-1); cells.forEach((i, k) => pos[i] = k);
+    const closeAt = cells.map(() => []);
+    S.treeNbrs.forEach((nb, t) => { if (!nb.length) return; let last = nb.reduce((a, b) => pos[a] > pos[b] ? a : b); closeAt[pos[last]].push(t); });
+    if (S.treeNbrs.some(nb => !nb.length)) return { count: 0, solution: null };
+    const rowCnt = new Int32Array(n), colCnt = new Int32Array(n), tent = new Uint8Array(S.N);
+    const rowT = p.rowCounts, colT = p.colCounts;
+    for (let r = 0; r < n; r++) if (restRow[r] < rowT[r]) return { count: 0, solution: null };
+    for (let c = 0; c < n; c++) if (restCol[c] < colT[c]) return { count: 0, solution: null };
+    let count = 0, first = null;
+    const touches = (i) => { const r = Math.floor(i / n), c = i % n; for (const [dr, dc] of KING){ const rr = r + dr, cc = c + dc; if (rr >= 0 && cc >= 0 && rr < n && cc < n && tent[rr * n + cc]) return true; } return false; };
+    (function rec(k){
+      if (count >= limit) return;
+      if (k === cells.length){
+        for (let r = 0; r < n; r++) if (rowCnt[r] !== rowT[r]) return;
+        for (let c = 0; c < n; c++) if (colCnt[c] !== colT[c]) return;
+        if (!matchable(S, (v) => tent[v] === 1)) return;
+        count++; if (!first) first = cells.filter(i => tent[i]).map(i => [Math.floor(i / n), i % n]);
+        return;
+      }
+      const i = cells[k], r = Math.floor(i / n), c = i % n;
+      restRow[r]--; restCol[c]--;
+      for (const v of [1, 0]){
+        if (v === 1){
+          if (rowCnt[r] >= rowT[r] || colCnt[c] >= colT[c] || touches(i)) continue;
+        } else {
+          if (rowCnt[r] + restRow[r] < rowT[r] || colCnt[c] + restCol[c] < colT[c]) continue;
+        }
+        tent[i] = v; rowCnt[r] += v; colCnt[c] += v;
+        let ok = true;
+        for (const t of closeAt[k]) if (!S.treeNbrs[t].some(x => tent[x])){ ok = false; break; }
+        if (ok) rec(k + 1);
+        tent[i] = 0; rowCnt[r] -= v; colCnt[c] -= v;
+        if (count >= limit) break;
+      }
+      restRow[r]++; restCol[c]++;
+    })(0);
+    return { count, solution: first };
+  }
+
+  /* Human-style grader. States: 0 unknown, 1 tent, 2 grass.
+     Level 1: direct rules. Level 2: also "assume and look for a contradiction". 3: neither suffices. */
+  function propagate(p, S, st){
+    const n = S.n;
+    let changed = true;
+    const set = (i, v) => { if (st[i] === v) return true; if (st[i] !== 0) return false; st[i] = v; changed = true; return true; };
+    for (let i = 0; i < S.N; i++) if (S.tree[i]) st[i] = 3; else if (!S.cand[i] && !set(i, 2)) return false;
+    while (changed){
+      changed = false;
+      for (let i = 0; i < S.N; i++) if (st[i] === 1){
+        const r = Math.floor(i / n), c = i % n;
+        for (const [dr, dc] of KING){ const rr = r + dr, cc = c + dc; if (rr >= 0 && cc >= 0 && rr < n && cc < n){ const j = rr * n + cc; if (st[j] === 1) return false; if (st[j] === 0) set(j, 2); } }
+      }
+      for (let line = 0; line < 2 * n; line++){
+        const idx = [...Array(n)].map((_, k) => line < n ? line * n + k : k * n + (line - n));
+        const target = line < n ? p.rowCounts[line] : p.colCounts[line - n];
+        const tents = idx.filter(i => st[i] === 1).length, unk = idx.filter(i => st[i] === 0);
+        if (tents > target || tents + unk.length < target) return false;
+        if (tents === target) unk.forEach(i => set(i, 2));
+        else if (tents + unk.length === target) unk.forEach(i => set(i, 1));
+        else {
+          // a run of unknowns of length L can hold at most ceil(L/2) tents; if the line needs every one of them, odd runs are forced
+          const runs = []; let cur = [];
+          idx.forEach(i => { if (st[i] === 0) cur.push(i); else { if (cur.length) runs.push(cur); cur = []; } }); if (cur.length) runs.push(cur);
+          const cap = runs.reduce((a, R) => a + Math.ceil(R.length / 2), 0);
+          if (tents + cap < target) return false;
+          if (tents + cap === target) for (const R of runs) if (R.length % 2 === 1) R.forEach((x, k) => set(x, k % 2 === 0 ? 1 : 2));
+        }
+      }
+      S.treeNbrs.forEach((nb) => {
+        if (nb.some(x => st[x] === 1)) return;
+        const open = nb.filter(x => st[x] === 0);
+        if (open.length === 1) set(open[0], 1);
+      });
+      if (S.treeNbrs.some(nb => !nb.some(x => st[x] !== 2))) return false;
+      if (!matchable(S, (v) => st[v] !== 2)) return false;
+    }
+    return true;
+  }
+  const done = (st) => !st.some(v => v === 0);
+  function grade(p){
+    const S = setup(p);
+    const st = new Uint8Array(S.N);
+    if (!propagate(p, S, st)) return 0;
+    if (done(st)) return 1;
+    let progress = true;
+    while (progress && !done(st)){
+      progress = false;
+      for (let i = 0; i < S.N; i++){
+        if (st[i] !== 0) continue;
+        for (const v of [1, 2]){
+          const t = st.slice(); t[i] = v;
+          if (!propagate(p, S, t)){ st[i] = v === 1 ? 2 : 1; progress = true; if (!propagate(p, S, st)) return 0; break; }
+        }
+      }
+    }
+    return done(st) ? 2 : 3;
+  }
+
+  function randomLayout(n, tents){
+    const N = n * n, tent = new Uint8Array(N), tree = new Uint8Array(N);
+    const out = [];
+    for (const i of shuffle([...Array(N).keys()])){
+      if (out.length >= tents) break;
+      const r = Math.floor(i / n), c = i % n;
+      if (KING.some(([dr, dc]) => { const rr = r + dr, cc = c + dc; return rr >= 0 && cc >= 0 && rr < n && cc < n && tent[rr * n + cc]; })) continue;
+      tent[i] = 1; out.push(i);
+    }
+    if (out.length < tents) return null;
+    const trees = [];
+    for (const i of shuffle(out.slice())){
+      const r = Math.floor(i / n), c = i % n;
+      const opts = shuffle(ORTHO.map(([dr, dc]) => [r + dr, c + dc]).filter(([rr, cc]) => rr >= 0 && cc >= 0 && rr < n && cc < n && !tent[rr * n + cc] && !tree[rr * n + cc]));
+      if (!opts.length) return null;
+      const [rr, cc] = opts[0]; tree[rr * n + cc] = 1; trees.push([rr, cc]);
+    }
+    const rowCounts = Array(n).fill(0), colCounts = Array(n).fill(0);
+    for (const i of out){ rowCounts[Math.floor(i / n)]++; colCounts[i % n]++; }
+    return { puzzle: { size: n, trees: trees.sort((a, b) => a[0] - b[0] || a[1] - b[1]), rowCounts, colCounts }, tents: out.map(i => [Math.floor(i / n), i % n]) };
+  }
+
+  const PRESETS = { easy: { n: 8, want: [1] }, medium: { n: 10, want: [1] }, hard: { n: 10, want: [2, 3] } };
+  function generate(opts = {}){
+    const diff = opts.difficulty || 'medium', pr = PRESETS[diff];
+    const n = opts.size || pr.n, tents = Math.round(n * n / 5);
+    const t0 = Date.now();
+    let fallback = null, tries = 0;
+    while (Date.now() - t0 < 6000){
+      tries++;
+      const L = randomLayout(n, tents);
+      if (!L) continue;
+      if (countSolutions(L.puzzle, 2).count !== 1) continue;
+      const g = grade(L.puzzle);
+      if (pr.want.includes(g)) return { ...L, grade: g, tries };
+      if (!fallback) fallback = { ...L, grade: g, tries };
+    }
+    return fallback;
+  }
+
+  return { countSolutions, grade, generate, matchable, setup, randomLayout };
+})();
+
+</script>
+<script>
+/* ===== Puzzle Shelf shell v2 — shared by every puzzle (keep identical across files) ===== */
+const Shell = (() => {
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k, d = null){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del(k){ try { localStorage.removeItem(k); } catch {} },
+  };
+  let cfg = null;
+
+  /* ---------- settings (shared by all puzzles) ---------- */
+  const DEFAULTS = { theme: 'system', autocheck: false, showTimer: true, reduceMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const settings = Object.assign({}, DEFAULTS, store.get('puzzles-settings', {}));
+  function applySettings(){
+    const root = document.documentElement;
+    if (settings.theme === 'system') delete root.dataset.theme; else root.dataset.theme = settings.theme;
+    document.body.classList.toggle('reduce-motion', !!settings.reduceMotion);
+    document.body.classList.toggle('hide-timer', !settings.showTimer);
+  }
+  function setSetting(k, v){ settings[k] = v; store.set('puzzles-settings', settings); applySettings(); paintSettings(); cfg && cfg.onSettings && cfg.onSettings(k, v); }
+
+  /* ---------- timer ---------- */
+  const timer = (() => {
+    let acc = 0, startedAt = null, handle = null;
+    const now = () => acc + (startedAt ? performance.now() - startedAt : 0);
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    const paint = () => { const el = $('timer'); if (el) el.textContent = fmt(now()); };
+    function start(){ if (startedAt || paused) return; startedAt = performance.now(); handle = setInterval(paint, 500); paint(); }
+    function stop(){ if (!startedAt) return; acc = now(); startedAt = null; clearInterval(handle); paint(); }
+    function reset(ms = 0){ acc = ms; startedAt = null; clearInterval(handle); paint(); }
+    let resumeOnShow = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden){ resumeOnShow = !!startedAt; stop(); } else if (resumeOnShow) start(); });
+    return { start, stop, reset, ms: now, text: () => fmt(now()), fmt, running: () => !!startedAt };
+  })();
+
+  /* ---------- pause ---------- */
+  let paused = false;
+  function setPaused(p){
+    paused = p;
+    document.querySelector('.stage')?.classList.toggle('paused', p);
+    const b = $('btnPause'); if (b) b.innerHTML = p ? ICON.play : ICON.pause;
+    if (p) timer.stop();
+  }
+
+  /* ---------- messages ---------- */
+  let toastT = null;
+  function toast(msg, kind = ''){
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.className = 'toast show' + (kind === 'bad' ? ' bad' : '');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 2600 : 1800);
+  }
+  const info = (text) => { const el = $('info'); if (el) el.textContent = text || ''; };
+
+  function ask(title, body, okLabel = 'OK'){
+    return new Promise((resolve) => {
+      const d = $('dlgAsk');
+      d.querySelector('h2').textContent = title;
+      d.querySelector('p').textContent = body;
+      const ok = d.querySelector('[data-ok]'), no = d.querySelector('[data-no]');
+      ok.textContent = okLabel;
+      const done = (v) => { ok.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+      ok.onclick = () => done(true); no.onclick = () => done(false); d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  /* ---------- undo / redo ---------- */
+  class History {
+    constructor(onChange){ this.stack = []; this.redoStack = []; this.onChange = onChange || (() => {}); }
+    clear(){ this.stack = []; this.redoStack = []; this.onChange(); }
+    push(s){ this.stack.push(JSON.stringify(s)); if (this.stack.length > 500) this.stack.shift(); this.redoStack = []; this.onChange(); }
+    undo(cur){ if (!this.stack.length) return null; this.redoStack.push(JSON.stringify(cur)); const s = JSON.parse(this.stack.pop()); this.onChange(); return s; }
+    redo(cur){ if (!this.redoStack.length) return null; this.stack.push(JSON.stringify(cur)); const s = JSON.parse(this.redoStack.pop()); this.onChange(); return s; }
+    get canUndo(){ return this.stack.length > 0; }
+    get canRedo(){ return this.redoStack.length > 0; }
+    toJSON(){ return { s: this.stack.slice(-100), r: this.redoStack.slice(-100) }; }
+    load(o){ this.stack = (o && o.s) || []; this.redoStack = (o && o.r) || []; this.onChange(); }
+  }
+
+  /* ---------- background jobs (Engine runs in a Worker; falls back to the main thread) ---------- */
+  let worker = null, jobSeq = 0, pending = null;
+  function makeWorker(){
+    const src = ($('engine')?.textContent || '') + `
+;self.onmessage = (e) => { const { id, fn, args } = e.data;
+  try { self.postMessage({ id, ok: true, res: Engine[fn](...args) }); } catch (err) { self.postMessage({ id, ok: false, err: String(err && err.stack || err) }); } };`;
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url); setTimeout(() => URL.revokeObjectURL(url), 20000); return w; // revoking at once can abort the load in some browsers
+  }
+  const JOB_LIMIT = 30000; // ms — no generator should need this long; past it the worker is presumed stuck
+  function job(fn, ...args){
+    if (pending){ pending.reject(new Error('cancelled')); pending = null; }
+    if (worker){ worker.terminate(); worker = null; }
+    const id = ++jobSeq;
+    return new Promise((resolve, reject) => {
+      pending = { resolve, reject };
+      const local = () => setTimeout(() => { if (id !== jobSeq) return; try { const r = Engine[fn](...args); pending = null; resolve(r); } catch (err){ pending = null; reject(err); } }, 30);
+      let w; try { w = makeWorker(); } catch { return local(); }
+      worker = w;
+      const dog = setTimeout(() => { if (id !== jobSeq || worker !== w) return; w.terminate(); worker = null; pending = null; reject(new Error('timeout')); }, JOB_LIMIT);
+      w.onmessage = (e) => { if (e.data.id !== id) return; clearTimeout(dog); pending = null; w.terminate(); if (worker === w) worker = null; e.data.ok ? resolve(e.data.res) : reject(new Error(e.data.err)); };
+      w.onerror = (e) => { e.preventDefault(); clearTimeout(dog); w.terminate(); if (worker === w) worker = null; local(); };
+      w.postMessage({ id, fn, args });
+    });
+  }
+  function busy(on){ if (!on && pending) return; document.querySelector('.stage')?.classList.toggle('busy', !!on); }
+
+  /* ---------- saving, stats, winning ---------- */
+  let revealed = false;
+  const reveal = (v = true) => { revealed = v; };
+  const saveKey = () => 'puzzles-save-' + cfg.id;
+  function save(state){ store.set(saveKey(), { v: 2, diff: difficulty, ms: timer.ms(), revealed, info: $('info')?.textContent || '', state }); }
+  const clearSave = () => store.del(saveKey());
+  const statsOf = () => store.get('puzzles-stats-' + cfg.id, {});
+  function recordWin(diff, ms){
+    const s = statsOf(), d = s[diff] || { n: 0, best: null, total: 0 };
+    d.n++; d.total += ms; d.best = d.best == null ? ms : Math.min(d.best, ms);
+    s[diff] = d; store.set('puzzles-stats-' + cfg.id, s);
+    return d;
+  }
+  function win({ cells = [], custom = false, delay = null } = {}){
+    timer.stop();
+    const ms = timer.ms();
+    const step = cells.length ? Math.min(18, 700 / cells.length) : 0;
+    [...cells].forEach((el, k) => { el.style.setProperty('--d', `${Math.round(k * step)}ms`); el.classList.remove('ripple'); void el.offsetWidth; el.classList.add('ripple'); });
+    const counted = !revealed && !custom;
+    const d = counted ? recordWin(difficulty, ms) : null;
+    clearSave();
+    const dlg = $('dlgWin');
+    dlg.querySelector('h2').textContent = revealed ? 'Solution revealed' : 'Solved!';
+    dlg.querySelector('.sub').textContent = revealed ? 'Try a fresh one?' : `${cap(custom ? 'custom' : difficulty)} puzzle in ${timer.fmt(ms)}`;
+    const st = dlg.querySelector('.stats');
+    st.style.display = d ? '' : 'none';
+    if (d) st.innerHTML = `<div><b>${d.n}</b><span>Solved</span></div><div><b>${timer.fmt(d.best)}</b><span>Best</span></div><div><b>${timer.fmt(d.total / d.n)}</b><span>Average</span></div>`;
+    setTimeout(() => { if (!dlg.open) dlg.showModal(); }, settings.reduceMotion ? 50 : (delay ?? 50 + cells.length * step + 500));
+  }
+  function paintStats(){
+    const s = statsOf(), rows = Object.keys(cfg.difficulties).map(k => {
+      const d = s[k];
+      return `<tr><td>${cfg.difficulties[k]}</td><td>${d ? d.n : 0}</td><td>${d ? timer.fmt(d.best) : '–'}</td><td>${d ? timer.fmt(d.total / d.n) : '–'}</td></tr>`;
+    }).join('');
+    $('dlgStats').querySelector('tbody').innerHTML = rows;
+  }
+
+  /* ---------- difficulty ---------- */
+  let difficulty = 'medium';
+  function paintTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === difficulty))); }
+  async function pickDifficulty(d){
+    if (cfg.hasProgress() && !cfg.isSolved()){
+      const ok = await ask(`New ${cfg.difficulties[d]} puzzle?`, 'Your progress on this puzzle will be lost.', 'Start new');
+      if (!ok) return;
+    }
+    difficulty = d; store.set('puzzles-diff-' + cfg.id, d); paintTabs(); newPuzzle();
+  }
+  async function newPuzzle(retry = true){
+    setPaused(false); reveal(false); clearSave();
+    busy(true);
+    try { await cfg.onNew(difficulty); }
+    catch (e){
+      if (e.message === 'timeout' && retry){ busy(false); return newPuzzle(false); } // a stuck generator: try once more
+      if (e.message !== 'cancelled'){ console.error(e); toast('Couldn’t make a puzzle — try again', 'bad'); }
+    }
+    finally { busy(false); }
+  }
+
+  /* ---------- action buttons ---------- */
+  function sync(flags){ for (const [id, on] of Object.entries(flags)){ const b = $(id); if (b) b.disabled = !on; } }
+
+  /* ---------- settings dialog ---------- */
+  function paintSettings(){
+    const d = $('dlgSettings'); if (!d) return;
+    d.querySelectorAll('[data-theme-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeV === settings.theme)));
+    d.querySelectorAll('.switch[data-k]').forEach(s => s.setAttribute('aria-checked', String(s.dataset.k === 'creator' ? creatorOn : !!settings[s.dataset.k])));
+  }
+  let creatorOn = false;
+  function setCreator(on){
+    creatorOn = on; paintSettings();
+    $('io')?.classList.toggle('open', on);
+    document.body.classList.toggle('creator', on);
+    cfg.onCreator && cfg.onCreator(on);
+  }
+
+  const ICON = {
+    back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 16.6v.2"/></svg>',
+    stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>',
+    more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>',
+    close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  };
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  /* ---------- frame ---------- */
+  function frame(){
+    const title = cfg.title;
+    const top = document.createElement('div');
+    top.innerHTML = `
+      <header class="bar">
+        <a class="ibtn" href="index.html" aria-label="All puzzles" title="All puzzles">${ICON.back}</a>
+        <h1>${title}</h1>
+        <div class="icons">
+          <button class="ibtn" id="btnHelp" aria-label="How to play" title="How to play">${ICON.help}</button>
+          <button class="ibtn" id="btnStats" aria-label="Statistics" title="Statistics">${ICON.stats}</button>
+          <button class="ibtn" id="btnSettings" aria-label="Settings" title="Settings">${ICON.gear}</button>
+        </div>
+      </header>`;
+    document.body.prepend(top.firstElementChild);
+    const wrap = $('wrap');
+    const meta = document.createElement('div');
+    meta.innerHTML = `
+      <div class="meta">
+        <div class="tabs" id="tabs" role="group" aria-label="Difficulty">${Object.entries(cfg.difficulties).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
+        <div class="clock"><span id="timer">0:00</span><button class="ibtn" id="btnPause" aria-label="Pause" title="Pause">${ICON.pause}</button></div>
+      </div>
+      <div class="info" id="info"></div>`;
+    wrap.prepend(...meta.children);
+    const stage = wrap.querySelector('.stage');
+    stage.insertAdjacentHTML('beforeend', `<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="veil busy-veil"><div class="spinner"></div><div>Making a puzzle…</div></div>
+      <div class="veil pause-veil"><div>Paused</div><button class="pill solid" id="btnResume">Resume</button></div>`);
+    stage.insertAdjacentHTML('afterend', `
+      <div class="actions">
+        <button class="pill" id="btnUndo" title="Undo (Ctrl+Z)">${ICON.undo}Undo</button>
+        <button class="pill" id="btnHint" title="Hint">Hint</button>
+        <button class="pill" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="More">${ICON.more}</button>
+        <div class="menu-pop" id="menu" role="menu">
+          <button role="menuitem" id="btnCheck">Check puzzle</button>
+          <button role="menuitem" id="btnRedo">Redo</button>
+          <button role="menuitem" id="btnRestart">Restart</button>
+          <button role="menuitem" id="btnReveal">Reveal solution</button>
+          <hr><button role="menuitem" id="btnNew">New puzzle</button>
+        </div>
+      </div>`);
+    const help = $('help-body')?.innerHTML || '';
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="dlgHelp" aria-labelledby="hHelp"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hHelp">How to play</h2>${help}<div class="row"><button class="pill solid" data-close>Play</button></div></div></dialog>
+      <dialog id="dlgWin" aria-labelledby="hWin"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hWin">Solved!</h2><p class="sub"></p><div class="stats"></div>
+        <div class="row"><button class="pill solid" id="btnWinNew">New puzzle</button><button class="pill" data-close>Admire it</button></div></div></dialog>
+      <dialog id="dlgStats" aria-labelledby="hStats"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hStats">Statistics</h2><p class="sub">${title} · on this device</p>
+        <table class="stat-table"><thead><tr><th></th><th>Solved</th><th>Best</th><th>Average</th></tr></thead><tbody></tbody></table></div></dialog>
+      <dialog id="dlgSettings" aria-labelledby="hSettings"><div class="dlg" tabindex="-1" autofocus><button class="ibtn x" data-close aria-label="Close">${ICON.close}</button>
+        <h2 id="hSettings">Settings</h2>
+        <div class="setting"><div><b>Theme</b><small>System follows your device</small></div>
+          <div class="choice"><button data-theme-v="system">System</button><button data-theme-v="light">Light</button><button data-theme-v="dark">Dark</button></div></div>
+        <div class="setting"><div><b>Auto-check</b><small>Flag entries that disagree with the solution as you play</small></div><button class="switch" role="switch" data-k="autocheck" aria-label="Auto-check"></button></div>
+        <div class="setting"><div><b>Show timer</b><small>It still runs, quietly</small></div><button class="switch" role="switch" data-k="showTimer" aria-label="Show timer"></button></div>
+        <div class="setting"><div><b>Reduce motion</b><small>Turn off pops, shakes and ripples</small></div><button class="switch" role="switch" data-k="reduceMotion" aria-label="Reduce motion"></button></div>
+        ${cfg.creator ? `<div class="setting"><div><b>Creator tools</b><small>${cfg.creator}</small></div><button class="switch" role="switch" data-k="creator" aria-label="Creator tools"></button></div>` : ''}
+      </div></dialog>
+      <dialog id="dlgAsk" aria-labelledby="hAsk"><div class="dlg" tabindex="-1" autofocus style="text-align:center"><h2 id="hAsk"></h2><p class="sub"></p>
+        <div class="row"><button class="pill solid" data-ok>OK</button><button class="pill" data-no>Cancel</button></div></div></dialog>`);
+  }
+
+  function wire(){
+    document.querySelectorAll('dialog').forEach(d => {
+      d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+    });
+    $('btnHelp').onclick = () => $('dlgHelp').showModal();
+    $('btnStats').onclick = () => { paintStats(); $('dlgStats').showModal(); };
+    $('btnSettings').onclick = () => { paintSettings(); $('dlgSettings').showModal(); };
+    $('dlgSettings').querySelectorAll('[data-theme-v]').forEach(b => b.onclick = () => setSetting('theme', b.dataset.themeV));
+    $('dlgSettings').querySelectorAll('.switch[data-k]').forEach(s => s.onclick = () => {
+      if (s.dataset.k === 'creator') setCreator(!creatorOn); else setSetting(s.dataset.k, !settings[s.dataset.k]);
+    });
+    $('btnPause').onclick = () => setPaused(!paused);
+    $('btnResume').onclick = () => setPaused(false);
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => pickDifficulty(b.dataset.v));
+    const menu = $('menu'), more = $('btnMore');
+    const closeMenu = () => { menu.classList.remove('open'); more.setAttribute('aria-expanded', 'false'); };
+    more.onclick = (e) => { e.stopPropagation(); const o = !menu.classList.contains('open'); menu.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+    document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) closeMenu(); });
+    const idle = () => !paused && !pending;
+    const act = (id, fn, always = false) => $(id).addEventListener('click', () => { closeMenu(); if (always || idle()) fn(); });
+    act('btnUndo', () => cfg.onUndo());
+    act('btnRedo', () => cfg.onRedo());
+    act('btnHint', () => cfg.onHint());
+    act('btnCheck', () => cfg.onCheck());
+    act('btnRestart', async () => { if (await ask('Restart this puzzle?', 'Your entries will be cleared. The timer keeps running.', 'Restart')) cfg.onRestart(); });
+    act('btnReveal', async () => { if (await ask('Reveal the solution?', 'This puzzle won’t count toward your stats.', 'Reveal')){ reveal(true); cfg.onReveal(); } });
+    act('btnNew', async () => { if (!cfg.hasProgress() || cfg.isSolved() || await ask('Start a new puzzle?', 'Your progress on this puzzle will be lost.', 'Start new')) newPuzzle(); }, true);
+    $('btnWinNew').onclick = () => { $('dlgWin').close(); newPuzzle(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && menu.classList.contains('open')){ closeMenu(); more.focus(); return; }
+      if (e.target.closest?.('textarea,input,select') || document.querySelector('dialog[open]') || !idle()) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? cfg.onRedo() : cfg.onUndo(); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); cfg.onRedo(); }
+    });
+  }
+
+  /* ---------- start-up ---------- */
+  async function init(c){
+    cfg = Object.assign({ difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, hasProgress: () => false, isSolved: () => false }, c);
+    frame(); applySettings(); wire();
+    difficulty = store.get('puzzles-diff-' + cfg.id, 'medium');
+    if (!cfg.difficulties[difficulty]) difficulty = Object.keys(cfg.difficulties)[1] || Object.keys(cfg.difficulties)[0];
+    paintTabs();
+    const saved = store.get(saveKey());
+    let resumed = false;
+    if (saved && saved.v === 2 && cfg.onResume){
+      try {
+        difficulty = saved.diff || difficulty; paintTabs();
+        cfg.onResume(saved.state); timer.reset(saved.ms || 0); revealed = !!saved.revealed; info(saved.info);
+        resumed = true; toast('Welcome back — picking up where you left off');
+      } catch (e){ console.warn('could not resume', e); clearSave(); }
+    }
+    if (!resumed) await newPuzzle();
+    if (!store.get('puzzles-seen-' + cfg.id, false)){ store.set('puzzles-seen-' + cfg.id, true); $('dlgHelp').showModal(); }
+  }
+
+  /* ---------- one input grammar for square-based boards ----------
+     tap = main mark · right-click or long-press = "not here" mark · drag = paint across squares */
+  function cellInput(container, selector, h){
+    let st = null;
+    const cellAt = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && t.closest(selector) && container.contains(t) ? t.closest(selector) : null; };
+    container.addEventListener('contextmenu', (e) => { if (e.target.closest(selector)) e.preventDefault(); });
+    container.addEventListener('pointerdown', (e) => {
+      const el = e.target.closest(selector); if (!el || paused) return;
+      if (e.button > 2) return;
+      e.preventDefault();
+      st = { el, last: el, secondary: e.button === 2, dragging: false, done: false, id: e.pointerId };
+      if (e.pointerType !== 'mouse') st.long = setTimeout(() => { if (st && !st.dragging){ st.done = true; navigator.vibrate?.(12); h.tap(st.el, true); } }, 430);
+      try { container.setPointerCapture(e.pointerId); } catch {}
+    });
+    container.addEventListener('pointermove', (e) => {
+      if (!st || st.done) return;
+      const el = cellAt(e); if (!el || el === st.last) return;
+      clearTimeout(st.long);
+      if (!st.dragging){ st.dragging = true; if (!h.dragStart || h.dragStart(st.el, st.secondary) === false){ st.done = true; return; } }
+      st.last = el; h.dragOver && h.dragOver(el);
+    });
+    const end = () => {
+      if (!st) return; clearTimeout(st.long);
+      const s = st; st = null;
+      if (s.done) return;
+      if (s.dragging) h.dragEnd && h.dragEnd(); else h.tap(s.el, s.secondary);
+    };
+    container.addEventListener('pointerup', end);
+    container.addEventListener('pointercancel', () => { if (st){ clearTimeout(st.long); if (st.dragging) h.dragEnd && h.dragEnd(); st = null; } });
+  }
+
+  const ensureRunning = () => { if (!paused && !timer.running()) timer.start(); };
+  // Space / Enter belong to a button or link that was reached with the keyboard, not to the board
+  const onControl = (e) => { const t = e.target.closest?.('button,a'); try { return !!t && t.matches(':focus-visible'); } catch { return !!t; } };
+  return { makeWorker, difficulty: () => difficulty, onControl, $, store, settings, init, job, busy, toast, info, ask, History, timer, ensureRunning, save, clearSave, win, reveal, isRevealed: () => revealed,
+    sync, cellInput, difficulty: () => difficulty, isPaused: () => paused, newPuzzle, setCreator, creatorOn: () => creatorOn };
+})();
+
+</script>
+<script>
+const { $, toast, info, timer } = Shell;
+const KING = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]], ORTHO = [[-1,0],[1,0],[0,-1],[0,1]];
+let P = null, SOL = null, G = [], cur = [0, 0], solved = false, custom = false, label = '';
+let checked = new Set(), revealedCells = new Set(), treeSet = new Set();
+const hist = new Shell.History(sync);
+const gridEl = $('grid');
+const isTree = (r, c) => treeSet.has(r + ',' + c);
+const inb = (r, c) => r >= 0 && c >= 0 && r < P.size && c < P.size;
+const snap = () => ({ G: G.map(r => r.slice()), rev: [...revealedCells] });
+const apply = (s) => { G = s.G; revealedCells = new Set(s.rev || []); };
+const indexTrees = () => { treeSet = new Set(P.trees.map(([r, c]) => r + ',' + c)); };
+
+function build(){
+  const n = P.size;
+  $('board').style.setProperty('--n', n);
+  gridEl.innerHTML = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const d = document.createElement('div'); d.className = 'sq'; d.dataset.r = r; d.dataset.c = c; d.setAttribute('role', 'gridcell'); gridEl.appendChild(d); }
+  for (const [id, k] of [['cTop', 'col'], ['cLeft', 'row']]){
+    const box = $(id); box.innerHTML = '';
+    for (let i = 0; i < n; i++){ const d = document.createElement('div'); d.className = 'clue'; d.dataset.k = k; d.dataset.i = i; d.addEventListener('click', (e) => clueClick(k, i, e.shiftKey)); box.appendChild(d); }
+  }
+}
+const cell = (r, c) => gridEl.children[r * P.size + c];
+
+/* --- input: tap = tent cycle, secondary = grass, drag = paint grass --- */
+const NEXT = { '': 'tent', tent: 'grass', grass: '' };
+let paintV = null, painted = [];
+Shell.cellInput(gridEl, '.sq', {
+  tap(el, secondary){
+    const r = +el.dataset.r, c = +el.dataset.c;
+    if (Shell.creatorOn()){ secondary ? toggleCreatorTent(r, c) : toggleTree(r, c); return; }
+    cur = [r, c];
+    if (isTree(r, c)){ paint(); return; }
+    set([[r, c]], secondary ? (G[r][c] === 'grass' ? '' : 'grass') : NEXT[G[r][c]]);
+  },
+  dragStart(el){
+    if (Shell.creatorOn() || solved) return false;
+    const r = +el.dataset.r, c = +el.dataset.c;
+    paintV = G[r][c] === 'grass' ? '' : 'grass';
+    hist.push(snap()); painted = [];
+    paintOne(r, c); return true;
+  },
+  dragOver(el){ paintOne(+el.dataset.r, +el.dataset.c); },
+  dragEnd(){ Shell.ensureRunning(); changed(painted); },
+});
+function paintOne(r, c){
+  if (isTree(r, c) || G[r][c] === 'tent' || G[r][c] === paintV) return;
+  G[r][c] = paintV; checked.delete(r + ',' + c); revealedCells.delete(r + ',' + c); painted.push([r, c]); cur = [r, c]; paint();
+}
+function set(cells, v){
+  cells = cells.filter(([r, c]) => !isTree(r, c) && G[r][c] !== v);
+  if (solved || !cells.length) { paint(); return; }
+  hist.push(snap());
+  cells.forEach(([r, c]) => { G[r][c] = v; checked.delete(r + ',' + c); revealedCells.delete(r + ',' + c); });
+  Shell.ensureRunning(); changed(cells);
+}
+function clueClick(k, i, shift){
+  if (Shell.creatorOn()){
+    const arr = k === 'row' ? P.rowCounts : P.colCounts;
+    arr[i] = (arr[i] + (shift ? -1 : 1) + P.size + 1) % (P.size + 1); SOL = null; paint(); creatorCheck(); return;
+  }
+  const n = P.size, cells = [...Array(n)].map((_, j) => k === 'row' ? [i, j] : [j, i]).filter(([r, c]) => !isTree(r, c) && G[r][c] === '');
+  set(cells, 'grass');
+}
+document.addEventListener('keydown', (e) => {
+  if (!P || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('textarea,input') || document.querySelector('dialog[open]') || Shell.isPaused()) return;
+  const n = P.size; let [r, c] = cur;
+  const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+  if (mv){ e.preventDefault(); cur = [(r + mv[0] + n) % n, (c + mv[1] + n) % n]; paint(); return; }
+  const k = e.key.toLowerCase();
+  if ((k === ' ' || k === 'enter') && Shell.onControl(e)) return;
+  if (k === ' ' || k === 't' || k === 'enter'){ e.preventDefault(); set([[r, c]], G[r][c] === 'tent' ? '' : 'tent'); }
+  else if (k === 'x' || k === '.' || k === 'g'){ e.preventDefault(); set([[r, c]], G[r][c] === 'grass' ? '' : 'grass'); }
+  else if (k === 'backspace' || k === 'delete'){ e.preventDefault(); set([[r, c]], ''); }
+});
+
+/* --- reading the board --- */
+function analyse(){
+  const n = P.size, clash = new Set(), clue = {};
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    if (G[r][c] !== 'tent') continue;
+    for (const [dr, dc] of KING) if (inb(r + dr, c + dc) && G[r + dr][c + dc] === 'tent') clash.add(r + ',' + c);
+    if (!ORTHO.some(([dr, dc]) => inb(r + dr, c + dc) && isTree(r + dr, c + dc))) clash.add(r + ',' + c);
+  }
+  for (const [r, c] of P.trees){
+    const nb = ORTHO.map(([dr, dc]) => [r + dr, c + dc]).filter(([a, b]) => inb(a, b) && !isTree(a, b));
+    if (nb.every(([a, b]) => G[a][b] === 'grass')) clash.add(r + ',' + c);
+  }
+  for (const k of ['row', 'col']) for (let i = 0; i < n; i++){
+    const cells = [...Array(n)].map((_, j) => k === 'row' ? [i, j] : [j, i]).filter(([a, b]) => !isTree(a, b));
+    const tents = cells.filter(([a, b]) => G[a][b] === 'tent').length, open = cells.filter(([a, b]) => G[a][b] === '').length;
+    const want = (k === 'row' ? P.rowCounts : P.colCounts)[i];
+    clue[k + i] = tents > want || tents + open < want ? 'over' : tents === want ? 'done' : '';
+  }
+  return { clash, clue };
+}
+function complete(){
+  const n = P.size, tents = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (G[r][c] === 'tent') tents.push([r, c]);
+  if (tents.length !== P.trees.length) return false;
+  for (let r = 0; r < n; r++) if (G[r].filter(v => v === 'tent').length !== P.rowCounts[r]) return false;
+  for (let c = 0; c < n; c++) if (G.filter(row => row[c] === 'tent').length !== P.colCounts[c]) return false;
+  for (const [r, c] of tents) for (const [dr, dc] of KING) if (inb(r + dr, c + dc) && G[r + dr][c + dc] === 'tent') return false;
+  return Engine.matchable(Engine.setup(P), (v) => G[Math.floor(v / n)][v % n] === 'tent');
+}
+const solSet = () => SOL ? new Set(SOL.map(([r, c]) => r + ',' + c)) : null;
+function wrongAt(r, c, S){ const v = G[r][c]; return !!S && !!v && !isTree(r, c) && ((v === 'tent') !== S.has(r + ',' + c)); }
+
+function paint(){
+  const n = P.size, creator = Shell.creatorOn();
+  const { clash, clue } = creator ? { clash: new Set(), clue: {} } : analyse();
+  const S = Shell.settings.autocheck && !creator ? solSet() : null;
+  const showSel = !solved && !creator;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    const el = cell(r, c), v = G[r][c], key = r + ',' + c, t = isTree(r, c);
+    const wrong = !solved && (checked.has(key) || (S && wrongAt(r, c, S)));
+    el.className = 'sq' + (t ? ' given tree' : v === 'tent' ? ' tent' : v === 'grass' ? ' mark-dot' : '')
+      + (showSel && r === cur[0] && c === cur[1] ? ' sel' : showSel && (r === cur[0] || c === cur[1]) ? ' rel' : '')
+      + (clash.has(key) && !solved ? ' conflict' : '') + (wrong ? ' wrong' : '') + (revealedCells.has(key) ? ' revealed' : '');
+    el.innerHTML = (wrong ? '<span class="slash"></span>' : '') + (revealedCells.has(key) ? '<span class="tri"></span>' : '');
+    el.setAttribute('aria-label', `Row ${r + 1} column ${c + 1}: ${t ? 'tree' : v || 'blank'}`);
+  }
+  document.querySelectorAll('.camp .clue').forEach(el => {
+    const k = el.dataset.k, i = +el.dataset.i;
+    el.textContent = (k === 'row' ? P.rowCounts : P.colCounts)[i];
+    el.className = 'clue' + (solved || clue[k + i] === 'done' ? ' done' : clue[k + i] === 'over' ? ' over' : '')
+      + (showSel && ((k === 'row' && i === cur[0]) || (k === 'col' && i === cur[1])) ? ' rel' : '');
+    el.title = Shell.creatorOn() ? 'Click to raise, Shift-click to lower' : 'Fill this line’s blanks with grass';
+  });
+}
+function changed(cells = []){
+  paint();
+  cells.slice(0, 12).forEach(([r, c]) => { const el = cell(r, c); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); });
+  sync();
+  if (!solved && complete()){
+    solved = true;
+    G = G.map((row, r) => row.map((v, c) => (!isTree(r, c) && v === '') ? 'grass' : v));
+    paint(); sync(); Shell.win({ cells: gridEl.children, custom });
+  } else persist();
+}
+function sync(){
+  const live = !!P && !solved && !Shell.creatorOn();
+  Shell.sync({ btnUndo: live && hist.canUndo, btnRedo: live && hist.canRedo, btnHint: live, btnCheck: live, btnReveal: live, btnRestart: live });
+}
+function persist(){ if (P && !solved && !Shell.creatorOn()) Shell.save({ P, SOL, G, cur, hist: hist.toJSON(), rev: [...revealedCells], custom, label }); }
+function load(p, sol, lbl, isCustom = false){
+  P = p; SOL = sol || null; custom = isCustom; label = lbl; indexTrees();
+  G = [...Array(P.size)].map(() => Array(P.size).fill(''));
+  cur = [0, 0]; solved = false; checked = new Set(); revealedCells = new Set();
+  hist.clear(); timer.reset(); build(); paint(); sync(); info(label); persist();
+}
+function ensureSolution(){
+  if (SOL) return SOL;
+  const r = Engine.countSolutions(P, 2); if (r.count === 1) SOL = r.solution;
+  return r.count === 1 ? SOL : null;
+}
+function nextForced(S){
+  const n = P.size, St = Engine.setup(P), out = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){
+    if (isTree(r, c) || G[r][c]) continue;
+    if (!St.cand[r * n + c] || KING.some(([dr, dc]) => inb(r + dr, c + dc) && G[r + dr][c + dc] === 'tent')){ out.push([r, c]); continue; }
+    for (const k of ['row', 'col']){
+      const i = k === 'row' ? r : c;
+      const line = [...Array(n)].map((_, j) => k === 'row' ? [i, j] : [j, i]).filter(([a, b]) => !isTree(a, b));
+      const tents = line.filter(([a, b]) => G[a][b] === 'tent').length, open = line.filter(([a, b]) => G[a][b] === '').length;
+      const tgt = (k === 'row' ? P.rowCounts : P.colCounts)[i];
+      if (tents === tgt || tents + open === tgt){ out.push([r, c]); break; }
+    }
+  }
+  const tents = out.filter(([r, c]) => S.has(r + ',' + c)); if (tents.length) return tents;
+  const near = out.filter(([r, c]) => St.cand[r * n + c]); return near.length ? near : out;
+}
+
+Shell.init({
+  id: 'campsites', title: 'Campsites',
+  difficulties: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  creator: 'Place trees, set the counts and test for a unique solution',
+  async onNew(d){
+    const res = await Shell.job('generate', { difficulty: d });
+    load(res.puzzle, res.tents, `${res.puzzle.size}×${res.puzzle.size} · ${res.puzzle.trees.length} trees`);
+  },
+  onResume(s){ P = s.P; SOL = s.SOL; custom = s.custom; label = s.label; G = s.G; cur = s.cur || [0, 0]; revealedCells = new Set(s.rev || []); indexTrees(); solved = false; checked = new Set(); build(); hist.load(s.hist); paint(); sync(); },
+  hasProgress: () => !!P && G.some(row => row.some(v => v)),
+  isSolved: () => solved,
+  onUndo(){ const s = hist.undo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onRedo(){ const s = hist.redo(snap()); if (s){ apply(s); checked.clear(); changed(); } },
+  onCheck(){
+    if (!ensureSolution()) return toast('No unique solution to check against', 'bad');
+    const S = solSet(), n = P.size; checked = new Set();
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (wrongAt(r, c, S)) checked.add(r + ',' + c);
+    paint(); toast(checked.size ? `${checked.size} mark${checked.size > 1 ? 's are' : ' is'} wrong` : 'Everything so far is right', checked.size ? 'bad' : '');
+  },
+  onHint(){
+    if (!ensureSolution()) return toast('No unique solution', 'bad');
+    const S = solSet(), n = P.size, wrong = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (wrongAt(r, c, S)) wrong.push(r + ',' + c);
+    if (wrong.length){ checked = new Set(wrong); paint(); return toast(`Fix ${wrong.length === 1 ? 'the marked square' : `the ${wrong.length} marked squares`} first`, 'bad'); }
+    const forced = nextForced(S);
+    const pool = forced.length ? forced : SOL.filter(([r, c]) => G[r][c] !== 'tent');
+    if (!pool.length) return;
+    const [r, c] = pool[Math.floor(Math.random() * pool.length)];
+    hist.push(snap()); G[r][c] = S.has(r + ',' + c) ? 'tent' : 'grass'; revealedCells.add(r + ',' + c); cur = [r, c];
+    Shell.ensureRunning(); changed([[r, c]]);
+  },
+  onReveal(){
+    if (!ensureSolution()) return toast('No unique solution', 'bad');
+    hist.push(snap()); const S = solSet();
+    G = G.map((row, r) => row.map((v, c) => { if (isTree(r, c)) return ''; const want = S.has(r + ',' + c) ? 'tent' : 'grass'; if (want === 'tent' && v !== 'tent') revealedCells.add(r + ',' + c); return want; }));
+    checked.clear(); changed();
+  },
+  onRestart(){ hist.push(snap()); G = G.map(row => row.map(() => '')); checked.clear(); revealedCells.clear(); changed(); },
+  onSettings(){ if (P) paint(); },
+  onCreator(on){
+    if (on){ timer.stop(); creatorBase = JSON.stringify(P); creatorG = JSON.stringify(G); creatorCheck(); }
+    else {
+      clearTimeout(ct);
+      if (JSON.stringify(P) !== creatorBase){ load(JSON.parse(JSON.stringify(P)), null, 'Custom puzzle', true); return; } // an edited puzzle is a custom puzzle
+      G = JSON.parse(creatorG); info(label);                                                                             // drop creator scribbles
+    }
+    paint(); sync();
+  },
+});
+
+/* --- creator --- */
+let ct = null, creatorBase = '', creatorG = '[]';
+function toggleTree(r, c){
+  const i = P.trees.findIndex(([a, b]) => a === r && b === c);
+  if (i >= 0) P.trees.splice(i, 1); else { P.trees.push([r, c]); G[r][c] = ''; }
+  indexTrees(); SOL = null; paint(); creatorCheck();
+}
+function toggleCreatorTent(r, c){ if (isTree(r, c)) return; G[r][c] = G[r][c] === 'tent' ? '' : 'tent'; paint(); }
+function creatorCheck(){
+  clearTimeout(ct);
+  ct = setTimeout(() => {
+    const sumR = P.rowCounts.reduce((a, b) => a + b, 0), sumC = P.colCounts.reduce((a, b) => a + b, 0);
+    if (sumR !== P.trees.length || sumC !== P.trees.length) return info(`Creator · counts must each total ${P.trees.length} (rows ${sumR}, columns ${sumC})`);
+    const r = Engine.countSolutions(P, 2);
+    if (r.count === 0) info('Creator · no solution');
+    else if (r.count > 1) info('Creator · more than one solution');
+    else { SOL = r.solution; info(`Creator · unique · ${['', 'direct logic', 'needs a what-if', 'needs search'][Engine.grade(P)]}`); }
+  }, 150);
+}
+$('btnCounts').onclick = () => {
+  const n = P.size;
+  P.rowCounts = G.map(row => row.filter(v => v === 'tent').length);
+  P.colCounts = [...Array(n)].map((_, c) => G.filter(row => row[c] === 'tent').length);
+  SOL = null; paint(); creatorCheck();
+};
+$('btnExport').onclick = () => { $('jsonBox').value = JSON.stringify({ size: P.size, rowCounts: P.rowCounts, colCounts: P.colCounts, trees: P.trees }, null, 2); $('jsonBox').select(); };
+$('btnImport').onclick = () => {
+  try {
+    const o = JSON.parse($('jsonBox').value);
+    if (typeof o.size !== 'number' || !Array.isArray(o.trees)) throw new Error('needs size and trees');
+    const n = o.size; if (!Number.isInteger(n) || n < 4 || n > 12) throw new Error('size must be a whole number from 4 to 12');
+    const fix = (a) => [...Array(n)].map((_, i) => { const v = Math.round(+(a?.[i] ?? 0)); return v >= 0 && v <= n ? v : 0; });
+    const seen = new Set(), trees = [];
+    for (const t of o.trees){ const r = +t?.[0], c = +t?.[1]; if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || c < 0 || r >= n || c >= n) throw new Error('a tree lies outside the grid'); if (!seen.has(r + ',' + c)){ seen.add(r + ',' + c); trees.push([r, c]); } }
+    P = { size: n, trees, rowCounts: fix(o.rowCounts), colCounts: fix(o.colCounts) };
+    indexTrees(); SOL = null; G = [...Array(n)].map(() => Array(n).fill('')); build(); paint(); creatorCheck();
+  } catch (err){ toast('Import failed: ' + err.message, 'bad'); }
+};
+$('btnPlay').onclick = () => { const p = JSON.parse(JSON.stringify(P)); Shell.setCreator(false); load(p, null, 'Custom puzzle', true); };
+</script>
+</body>
+</html>
