@@ -120,3 +120,14 @@ footer a { color: var(--ink-2); }
 @media (prefers-reduced-motion: no-preference) {
   a, .cta { transition: color .15s, background-color .15s; }
 }
+
+/* Work / Play */
+.section-note { color: var(--ink-3); font-family: var(--sans); font-size: 0.88rem; margin: -0.5rem 0 1.25rem; }
+#play { padding-top: 3rem; }
+@media (min-width: 860px) {
+  .projects.play { grid-template-columns: repeat(3, 1fr); align-items: start; }
+  .projects.play .project h3 { font-size: 1.25rem; }
+}
+.shot.dark { background: #262a34; padding: 1rem 1.25rem; border-color: #262a34; }
+.shot img.pixel { image-rendering: pixelated; }
+.about p { max-width: 42rem; }

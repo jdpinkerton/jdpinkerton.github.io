@@ -20,6 +20,7 @@
     <a class="home" href="./">Jon Pinkerton</a>
     <nav>
       <a href="#work">Work</a>
+      <a href="#play">Play</a>
       <a href="#approach">Approach</a>
       <a href="#about">About</a>
     </nav>
@@ -31,7 +32,7 @@
     <div class="hero">
       <p class="kicker">Wichita, Kansas</p>
       <h1>I build small, practical tools with AI, and I check <em>every</em> result.</h1>
-      <p class="lede">I'm a researcher and teacher. I spent my PhD building software with AI coding assistants to answer a question that would have taken years by hand. Since then I've kept building: privacy tools, puzzles, and a voice assistant that runs entirely on a home PC. The rule is the same in all of it: AI does the heavy lifting, a person checks the work, and the checking gets written down.</p>
+      <p class="lede">I'm a researcher and teacher. I spent my PhD building software with AI coding assistants to answer a question that would have taken years by hand. Since then I've kept building: privacy tools, a voice assistant that runs entirely on a home PC, and a few games. The rule is the same in all of it: AI does the heavy lifting, a person checks the work, and the checking gets written down.</p>
       <div class="meta">
         <a href="https://github.com/jdpinkerton">GitHub</a>
         <a href="https://orcid.org/0009-0002-4505-0995">ORCID</a>
@@ -43,6 +44,7 @@
   <div class="wrap wide">
     <section id="work" aria-labelledby="work-h">
       <h2 id="work-h">Work</h2>
+      <p class="section-note">Tools built to solve a real problem, with AI doing the heavy lifting and me checking it.</p>
       <div class="projects">
 
         <article class="project feature">
@@ -69,22 +71,47 @@
           </div>
         </article>
 
+        <article class="project feature">
+          <span class="tag">Local AI assistant · 2026</span>
+          <h3>P2: a voice assistant that can see your screen, and never sends it anywhere</h3>
+          <div class="shot dark"><img class="pixel" src="assets/p2-looks.png" alt="P2's four looks: three pixel-art human faces and a screen-face" loading="lazy"></div>
+          <p>A small pixel-art face on the Windows desktop. Hold a key, ask a question, and she looks at the screen and answers out loud. Speech, vision, voice and memory all run on the laptop, beside a running game, without making it stutter.</p>
+          <div class="links">
+            <a href="work/p2.html">How it was built</a>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <section id="play" aria-labelledby="play-h">
+      <h2 id="play-h">Play</h2>
+      <p class="section-note">Things I make for fun, usually because I wanted something that didn't exist yet. The habits carry over: every puzzle here is proven solvable before anyone sees it.</p>
+      <div class="projects play">
+
         <article class="project">
-          <span class="tag">Browser puzzles · 2026</span>
+          <span class="tag">Daily puzzle game</span>
+          <h3>No Chance Dungeon</h3>
+          <p>A small dungeon every day, with nothing hidden and nothing random. A solver works out every board's shortest possible solution before it's released, so "Perfect" really means perfect.</p>
+          <div class="links"><a class="ext" href="https://no-chance-dungeon.jdpinkerton.workers.dev">Play today's dungeon</a></div>
+        </article>
+
+        <article class="project">
+          <span class="tag">Browser puzzles</span>
           <h3>Puzzle Shelf</h3>
-          <p>Seven logic puzzles in the style of pocket brain-game books, plus a sliding-block game. Every puzzle is generated fresh and proven to have exactly one answer before you see it. Each one is a single file that works offline.</p>
+          <p>Seven logic puzzles in the style of pocket brain-game books, plus a sliding-block game. Each one is generated fresh and proven to have exactly one answer. Every puzzle is a single file that works offline.</p>
           <div class="links"><a href="puzzles/">Play</a></div>
         </article>
 
         <article class="project">
-          <span class="tag">Daily puzzle game · 2026</span>
-          <h3>No Chance Dungeon</h3>
-          <p>A small dungeon every day, with nothing hidden and nothing random. Every board's shortest possible solution is worked out by a solver before it's released, so "Perfect" really means perfect.</p>
-          <div class="links"><a class="ext" href="https://no-chance-dungeon.jdpinkerton.workers.dev">Play today's dungeon</a></div>
+          <span class="tag">Sound · phone-friendly</span>
+          <h3>Beatbench</h3>
+          <div class="shot"><img src="assets/beatbench.png" alt="Beatbench on a phone: presets and binaural bands" loading="lazy"></div>
+          <p>A binaural-beat workbench: stack tones, tune each band, set them to a chord progression, and let it play on with the phone locked. I made it because I wanted the beats without the guided meditation.</p>
+          <div class="links"><a href="play/beatbench/">Open (headphones on)</a></div>
         </article>
 
       </div>
-      <p style="margin-top:1.5rem;color:var(--ink-3);font-family:var(--sans);font-size:.85rem">Also in progress: P2, a voice assistant for Windows that can see your screen and runs entirely offline, and Beatbench, a binaural-beat player for phones.</p>
     </section>
 
     <section id="approach" aria-labelledby="approach-h">
@@ -100,7 +127,11 @@
 
     <section id="about" aria-labelledby="about-h">
       <h2 id="about-h">About</h2>
-      <p>I defended a joint PhD in information science and early modern studies (Université de Lille and the University of Kent) in March 2026. Before that I taught college composition, technical writing and English as a second language at Wichita State, worked as a paralegal, and helped high-school students from underserved backgrounds prepare for college. I've also been an adult language learner myself, after three semesters of French in France. Most of my teaching has been about one thing: making something intimidating feel usable.</p>
+      <div class="about">
+        <p>I keep finding my way back to Wichita. I took my BA in creative writing at Wichita State, graduated somewhat unceremoniously, and went to work as a paralegal in the Sedgwick County District Attorney's office. The job was mostly research, and it left me with two convictions: research methods can always be improved, and I had taken for granted the years when my whole job was reading Shakespeare. So I went back to Wichita State for an MA, to do it right this time, and then to France and England for a joint PhD in information science and early modern studies at the Université de Lille and the University of Kent. I defended it in March 2026.</p>
+        <p>Teaching runs through all of it. As a paraeducator in the AVID college-prep program, I sat with enough struggling high schoolers, for long enough, that I started to kind-of-sort-of hate school too, or at least the version of it they were getting. Later I taught composition, technical writing and English as a second language at Wichita State and Kansas Wesleyan. I was always sympathetic to my ESL students, but it took sitting in a French brasserie, struggling to order a hamburger, for me to really know what I had been asking of them.</p>
+        <p>AI came into my research as a tool and a problem at once, and my dissertation ended up being as much about using it honestly as about Marlowe. Now I build things with it, mostly for the fun of it. The part I like best is the part I liked about teaching: taking something that looks intimidating and making it usable for whoever is sitting across from me.</p>
+      </div>
     </section>
   </div>
 </main>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2: a voice assistant that never leaves the PC · Jon Pinkerton</title>
+<meta name="description" content="P2 is a screen-aware voice assistant for Windows that runs entirely offline, beside a running game, on a laptop graphics card.">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="P2: a voice assistant that never leaves the PC">
+<meta property="og:description" content="A screen-aware voice assistant that runs entirely offline, beside a running game.">
+<meta property="og:url" content="https://jdpinkerton.github.io/work/p2.html">
+<meta property="og:image" content="https://jdpinkerton.github.io/assets/p2-faces.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../assets/site.css">
+<style>.faces{background:#262a34;border-radius:6px;padding:1.25rem;margin:1.5rem 0 .5rem}.faces img{display:block;width:100%;height:auto;image-rendering:pixelated}</style>
+</head>
+<body>
+<header class="mast">
+  <div class="wrap">
+    <a class="home" href="../">Jon Pinkerton</a>
+    <nav><a href="../#work">All work</a></nav>
+  </div>
+</header>
+
+<main class="wrap case">
+  <div class="hero" style="padding-bottom:1rem">
+    <p class="kicker">Case study · P2</p>
+    <h1>A voice assistant that can see your screen, and never sends it anywhere</h1>
+    <p class="lede">P2 sits on the Windows desktop as a small pixel-art face. Hold a key and ask her something, and she looks at whatever's on screen, listens, and answers out loud. Speech recognition, the language model, the voice and the memory all run on the PC itself. There's no cloud account and no API key, and screenshots are never saved.</p>
+  </div>
+
+  <figure class="faces"><img src="../assets/p2-faces.png" alt="P2's four looks (three human styles and a screen-face), and one face idle, talking and thinking"></figure>
+  <figcaption>Top: the four looks you can pick in Settings. Bottom: idle, mid-sentence, and thinking (the antenna light changes colour). The faces are drawn pixel by pixel in code.</figcaption>
+
+  <dl class="facts">
+    <dt>Runs on</dt><dd>A Windows gaming laptop with a 6 GB graphics card</dd>
+    <dt>Inside</dt><dd>Whisper (speech to text), Qwen3-VL through Ollama (sees and answers), Kokoro (voice), RapidOCR (reads small text), SQLite (memory)</dd>
+    <dt>Built with</dt><dd>AI coding agents, from a written spec I revised after measuring everything first</dd>
+    <dt>Status</dt><dd>Working and in daily testing; about 200 automated tests</dd>
+  </dl>
+
+  <h2>The problem</h2>
+  <p>I wanted something like a friend looking over my shoulder while I play or work: "what does this tooltip mean?", "which of these is the better deal?" Cloud assistants can do that, but only by sending pictures of my screen to someone else's computer. And a local AI has a different problem: the game is already using nearly all of the graphics card. If the assistant takes too much, the game stutters.</p>
+
+  <h2>What I did</h2>
+  <p>Before any code, I had the AI help me <strong>measure</strong>: how much graphics memory each game actually used, how long text-reading took, which models fit, and what it all did to frame rates. The spec was rewritten around those numbers. One finding: a fixed memory budget per game doesn't work, because games grab memory opportunistically.</p>
+  <p>So P2 has a <strong>resource ladder</strong>. Before each answer it checks what the card has free right now and picks the best setup that fits: the bigger model with the screenshot, a smaller one, a text-only mode, or running entirely on the processor. All audio runs on the processor, on a shared budget, so it never competes with the game for the card.</p>
+  <ul class="steps">
+    <li>Push-to-talk, or hands-free with "Hey P2".</li>
+    <li>She reads small on-screen text at full resolution, because shrinking a screenshot for the model makes tooltips unreadable.</li>
+    <li>She remembers durable facts in a small database you can browse and edit, and you can say "forget that".</li>
+    <li>On a Discord call she can mute herself to the call while she talks.</li>
+    <li>An optional web lookup (off by default) goes through Tor, and refuses to send anything that looks like a card number, email or password.</li>
+  </ul>
+
+  <p class="pull">The rule from the start: nothing about the person in front of the screen leaves the machine.</p>
+
+  <h2>Why this matters for a small business</h2>
+  <p>Plenty of small offices would like AI help with documents they can't send to a cloud service: client files, medical paperwork, payroll. P2 is proof that a capable assistant can run on an ordinary laptop, offline. It also shows the habit I'd bring: measure what the machine can actually do before promising anything.</p>
+</main>
+
+<footer>
+  <div class="wrap"><a href="../">← Back to all work</a> · P2 runs on Windows only and isn't hosted; ask me for a demo.</div>
+</footer>
+</body>
+</html>
