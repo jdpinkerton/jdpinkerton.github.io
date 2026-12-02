@@ -2,10 +2,9 @@
 <title>Beatbench</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-@font-face{font-family:"Atkinson Hyperlegible";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2")}
-@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;font-style:normal;font-display:swap;src:url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2")}
-@font-face{font-family:"Big Shoulders Display";font-weight:600;font-style:normal;font-display:swap;src:url("fonts/big-shoulders-display-latin-600-normal.woff2") format("woff2")}
-@font-face{font-family:"Big Shoulders Display";font-weight:800;font-style:normal;font-display:swap;src:url("fonts/big-shoulders-display-latin-800-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/inter-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-style:normal;font-display:swap;src:url("fonts/inter-latin-500-normal.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url("fonts/inter-latin-600-normal.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-weight:500;font-style:normal;font-display:swap;src:url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2")}
 </style>
@@ -15,19 +14,19 @@
    and the player pinned to the bottom edge where the thumb rests. */
 /* Deliberately dark-only: this is used in a dim room before sleep or meditation. */
 :root {
-  --bg: #15110e;
-  --panel: #1d1814;
-  --raise: #271f19;
-  --line: #3a3028;
-  --fg: #ece2d4;
-  --muted: #ad9c88;
-  --faint: #6c5f51;
-  --brass: #dca664;
-  --brass-ink: #1b1209;
-  --teal: #8bb6ad;
+  --bg: #111316;
+  --panel: #181B1F;
+  --raise: #21252B;
+  --line: #31363E;
+  --fg: #E8EAED;
+  --muted: #A2A8B1;
+  --faint: #737A84;
+  --brass: #8FB8E6;
+  --brass-ink: #0E1116;
+  --teal: #9FC7BC;
   --warn: #e6966f;
-  --f-display: "Big Shoulders Display", "Arial Narrow", "Roboto Condensed", sans-serif;
-  --f-body: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --player-h: 96px;
   color-scheme: dark;
@@ -45,7 +44,7 @@ body {
   padding-block: 18px calc(var(--player-h) + 36px + env(safe-area-inset-bottom, 0px));
 }
 h1, h2 { margin: 0; font-family: var(--f-display); text-wrap: balance; }
-h1 { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.06em; line-height: 1; text-transform: uppercase; }
+h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.1; }
 h2 { font-size: 1rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 p { margin: 0; }
 button, select, input { font: inherit; color: inherit; }
