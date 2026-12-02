@@ -131,3 +131,6 @@ footer a { color: var(--ink-2); }
 .shot.dark { background: #262a34; padding: 1rem 1.25rem; border-color: #262a34; }
 .shot img.pixel { image-rendering: pixelated; }
 .about p { max-width: 42rem; }
+.shot.narrow { max-width: 22rem; }
+@media (min-width: 860px) { .projects.play { grid-template-columns: repeat(2, 1fr); } }
+.shot.anim { max-width: 15rem; margin-left: auto; margin-right: auto; }

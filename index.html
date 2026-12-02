@@ -36,7 +36,7 @@
       <div class="meta">
         <a href="https://github.com/jdpinkerton">GitHub</a>
         <a href="https://orcid.org/0009-0002-4505-0995">ORCID</a>
-        <a href="mailto:jpinkerton9589@gmail.com">jpinkerton9589@gmail.com</a>
+        <a id="mail" href="https://github.com/jdpinkerton">Email</a>
       </div>
     </div>
   </div>
@@ -44,7 +44,7 @@
   <div class="wrap wide">
     <section id="work" aria-labelledby="work-h">
       <h2 id="work-h">Work</h2>
-      <p class="section-note">Tools built to solve a real problem, with AI doing the heavy lifting and me checking it.</p>
+      <p class="section-note">When the available tools didn't fit the job, I built the one that did.</p>
       <div class="projects">
 
         <article class="project feature">
@@ -74,11 +74,19 @@
         <article class="project feature">
           <span class="tag">Local AI assistant · 2026</span>
           <h3>P2: a voice assistant that can see your screen, and never sends it anywhere</h3>
-          <div class="shot dark"><img class="pixel" src="assets/p2-looks.png" alt="P2's four looks: three pixel-art human faces and a screen-face" loading="lazy"></div>
+          <div class="shot dark anim"><img class="pixel" src="assets/p2-states.gif" alt="P2's pixel-art face cycling through idle, listening, thinking and talking; the antenna light changes colour with each" loading="lazy"></div>
           <p>A small pixel-art face on the Windows desktop. Hold a key, ask a question, and she looks at the screen and answers out loud. Speech, vision, voice and memory all run on the laptop, beside a running game, without making it stutter.</p>
           <div class="links">
             <a href="work/p2.html">How it was built</a>
           </div>
+        </article>
+
+        <article class="project feature">
+          <span class="tag">Audio tool · phone-friendly · 2026</span>
+          <h3>Beatbench: binaural beats with every control, and no seams</h3>
+          <div class="shot narrow"><img src="assets/beatbench.png" alt="Beatbench on a phone: presets and binaural bands" loading="lazy"></div>
+          <p>The options didn't fit. Recordings click every time the track loops, guided sessions talk over the beats, and the apps I tried wouldn't let me tune the things I wanted to tune. Beatbench makes the tones live in the browser, so there's no loop and no seam, and every band, carrier and beat can be adjusted, or set to follow a chord progression. Same story as RECON, at a smaller scale.</p>
+          <div class="links"><a href="play/beatbench/">Open it (headphones on)</a></div>
         </article>
 
       </div>
@@ -86,7 +94,7 @@
 
     <section id="play" aria-labelledby="play-h">
       <h2 id="play-h">Play</h2>
-      <p class="section-note">Things I make for fun, usually because I wanted something that didn't exist yet. The habits carry over: every puzzle here is proven solvable before anyone sees it.</p>
+      <p class="section-note">Games I make for fun. The habits carry over: every puzzle here is proven solvable before anyone sees it.</p>
       <div class="projects play">
 
         <article class="project">
@@ -101,14 +109,6 @@
           <h3>Puzzle Shelf</h3>
           <p>Seven logic puzzles in the style of pocket brain-game books, plus a sliding-block game. Each one is generated fresh and proven to have exactly one answer. Every puzzle is a single file that works offline.</p>
           <div class="links"><a href="puzzles/">Play</a></div>
-        </article>
-
-        <article class="project">
-          <span class="tag">Sound · phone-friendly</span>
-          <h3>Beatbench</h3>
-          <div class="shot"><img src="assets/beatbench.png" alt="Beatbench on a phone: presets and binaural bands" loading="lazy"></div>
-          <p>A binaural-beat workbench: stack tones, tune each band, set them to a chord progression, and let it play on with the phone locked. I made it because I wanted the beats without the guided meditation.</p>
-          <div class="links"><a href="play/beatbench/">Open (headphones on)</a></div>
         </article>
 
       </div>
@@ -139,5 +139,6 @@
 <footer>
   <div class="wrap wide">Built by hand and with AI; no trackers, no cookies, no outside fonts. · <a href="https://github.com/jdpinkerton/jdpinkerton.github.io">Site source</a></div>
 </footer>
+<script>(function(){var u="jpinkerton9589",d="gmail.com",a=document.getElementById("mail");if(a){a.href="mailto:"+u+"@"+d;a.textContent=u+"@"+d;}})();</script>
 </body>
 </html>
