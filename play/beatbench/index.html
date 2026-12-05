@@ -176,6 +176,13 @@ canvas.wave { width: 100%; height: 34px; display: block; }
 .switch:disabled { opacity: 0.4; cursor: default; }
 .grp { font-family: var(--f-display); font-weight: 600; font-size: 0.82rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--line); }
 .d-body > .grp:first-child { padding-top: 0; border-top: 0; }
+.d-sub { display: grid; gap: 16px; }
+.jstrip { position: relative; display: flex; height: 30px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.74rem; color: var(--muted); }
+.jstrip span { display: flex; align-items: center; justify-content: center; min-width: 4.2em; flex-basis: 0; overflow: hidden; white-space: nowrap; border-right: 1px solid var(--line); background: var(--panel); }
+.jstrip span:last-of-type { border-right: 0; }
+.jstrip .js1, .jstrip .js3 { background: var(--raise); }
+.jstrip .js2 { background: color-mix(in srgb, var(--brass) 16%, var(--panel)); color: var(--fg); }
+.jstrip i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--brass); }
 .det-grid .wide { grid-column: 1 / -1; }
 .readout .tyl { color: var(--fg); }
 .info { color: var(--muted); }
@@ -264,6 +271,26 @@ canvas.wave { width: 100%; height: 34px; display: block; }
     <div class="bands" id="bands" style="margin-top:10px"></div>
   </section>
 
+  <details class="drawer" id="dJourney">
+    <summary><span class="d-title">Journey</span><span class="d-sum" id="sumJourney"></span></summary>
+    <div class="d-body">
+      <div class="row trow"><label for="jOn">Journey mode<small>Shapes the session over time. The first Binaural band is the theta anchor; a Coupled γ band fades in and out on schedule.</small></label>
+        <input id="jOn" class="switch" type="checkbox" role="switch"></div>
+      <div class="d-sub" id="jBody">
+        <div class="jstrip" id="jStrip" aria-hidden="true"></div>
+        <div class="grid2">
+          <label class="field"><span>Settle (theta alone)</span><select id="jSettle"><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option></select></label>
+          <label class="field"><span>Emerge (gamma fades in)</span><select id="jEmerge"><option value="5">5 min</option><option value="8">8 min</option><option value="10">10 min</option><option value="15">15 min</option></select></label>
+          <label class="field"><span>Hold</span><select id="jHold"><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="0">Until I stop</option></select></label>
+          <label class="field"><span>Then</span><select id="jEnding"><option value="drift">Drift toward sleep</option><option value="return">Return to theta</option><option value="stay">Keep going</option></select></label>
+        </div>
+        <div class="row trow"><label for="jSweep">Climbing sweep<small>During Emerge, a binaural beat also climbs from theta to 25 Hz, then a pulse climbs on to the gamma rate.</small></label>
+          <input id="jSweep" class="switch" type="checkbox" role="switch"></div>
+        <p class="hint" id="jHint"></p>
+      </div>
+    </div>
+  </details>
+
   <details class="drawer" id="dTone">
     <summary><span class="d-title">Harmony</span><span class="d-sum" id="sumTone"></span></summary>
     <div class="d-body">
@@ -327,7 +354,7 @@ canvas.wave { width: 100%; height: 34px; display: block; }
         <input id="driftOn" class="switch" type="checkbox" role="switch"></div>
       <div class="row" id="driftRow"><label for="driftDepth">Drift depth</label>
         <div class="rng"><input id="driftDepth" data-vt="pct" type="range" min="0.05" max="0.5" step="0.05"><output id="driftOut"></output></div></div>
-      <div class="row trow"><label for="driveOn">Original-level clipping<small>Plays bands at their own levels and flattens anything past full scale, as a simple phone app would. Volume applies afterwards.</small></label>
+      <div class="row trow"><label for="driveOn">Original-level clipping<small>Plays bands at their own levels and flattens anything past full scale, as in the Dogwhistle v1 preset. Volume applies afterwards.</small></label>
         <input id="driveOn" class="switch" type="checkbox" role="switch"></div>
       <div class="row" id="driveRow"><label for="driveDb">Boost into clipping</label>
         <div class="rng"><input id="driveDb" data-vt="plus" type="range" min="0" max="12" step="0.5"><output id="driveOut"></output></div></div>
@@ -340,16 +367,25 @@ canvas.wave { width: 100%; height: 34px; display: block; }
       <div class="row trow"><label for="lockMode">Lock-screen mode<small>Streams the mix like music, so Android keeps playing with the screen off. Changes take about 3 s to be heard. Applies on next Start.</small></label>
         <input id="lockMode" class="switch" type="checkbox" role="switch"></div>
       <p class="small" id="lockNote" hidden></p>
+      <p class="grp">Your presets</p>
+      <p class="small">Saved presets live in this browser only. Back them up to a file to keep them safe or move them to another device.</p>
+      <div class="export-row"><button class="ghost" id="presetsOut" type="button">Back up presets</button><button class="ghost" id="presetsIn" type="button">Restore from a file</button></div>
+      <input id="presetsFile" type="file" accept="application/json,.json" hidden aria-label="Preset backup file">
+      <p class="small" id="presetsMsg" aria-live="polite"></p>
     </div>
   </details>
 
   <details class="drawer" id="dLoop">
-    <summary><span class="d-title">Loop file</span><span class="d-sum" id="sumLoop"></span></summary>
+    <summary><span class="d-title">Audio file</span><span class="d-sum" id="sumLoop"></span></summary>
     <div class="d-body">
-      <p class="hint">A WAV of the current mix whose end meets its start exactly. Set any player to repeat it.</p>
-      <div class="export-row">
+      <p class="hint" id="loopHint">A WAV of the current mix whose end meets its start exactly. Set any player to repeat it.</p>
+      <div class="export-row" id="loopRow">
         <select id="loopLen" aria-label="Loop length"><option value="30">30 s · 5 MB</option><option value="60" selected>1 min · 10 MB</option><option value="180">3 min · 32 MB</option></select>
         <button id="exportBtn" class="btn" type="button">Make loop file</button>
+      </div>
+      <div class="export-row" id="sessRow" hidden>
+        <select id="sessLen" aria-label="Session file length"></select>
+        <button id="sessBtn" class="btn" type="button">Make session file</button>
       </div>
       <div class="bar" aria-hidden="true"><i id="exportBar"></i></div>
       <p class="small" id="exportInfo"></p>
@@ -367,6 +403,8 @@ canvas.wave { width: 100%; height: 34px; display: block; }
       <p><b>Band types.</b> Binaural and Pulse make beats. Tone is a plain steady pitch. Pings repeat a short sound every few seconds. Breath is noise that swells and fades at a breathing pace.</p>
       <p><b>Spacing.</b> Low tones close together in the same ear rub against each other and sound grainy or rustling. Open spacing keeps every band at least 45 Hz from its neighbour. Close spacing keeps that texture.</p>
       <p><b>Glides.</b> In a progression, the carriers slide to the next chord while the beats stay fixed. "Whole chord" keeps them always moving, too slowly to notice.</p>
+      <p><b>Journeys.</b> A journey shapes a session over time. The theta binaural anchor plays alone to settle you; then a gamma shimmer fades in over several minutes; it holds; and at the end it can drift down toward sleep. The climbing sweep is optional: binaural beats stop fusing above about 30 Hz, so it climbs binaurally only to 25 Hz and hands over to a pulse from there.</p>
+      <p><b>Coupled γ.</b> A shimmer of filtered noise, or a tone, pulsing at a whole multiple of the theta beat (7 × 6 Hz = 42 Hz), so every theta cycle holds the same number of bursts. Its loudness swells and recedes with the binaural beat itself, read from the phase difference between your ears. This nesting mirrors the theta–gamma coupling measured in the brain; whether hearing it changes anything is not established.</p>
       <p><b>Loop files.</b> Each tone is nudged by a few thousandths of a hertz so it completes whole cycles, and the noise bed is cross-faded into itself, so a short file repeats forever without a seam. A progression exports as one full cycle.</p>
     </div>
   </details>
@@ -486,6 +524,20 @@ const PRESETS = [
   { id: "theta", name: "Theta cluster", note: "Six theta beats on open fifths of G.",
     harmony: { mode: "chord", rootNote: 31, chord: "fifth" }, placement: "centered",
     bands: [[4,0,"bin",0],[4,0,"bin",-3],[5,0,"bin",-12],[6,0,"bin",-15],[7,0,"bin",-18],[4.5,0,"bin",-20]] },
+  { id: "bridge", name: "Theta-to-Gamma Bridge",
+    note: "A 6 Hz theta binaural anchor (136.1 Hz left, 142.1 Hz right). After 3 minutes a 42 Hz gamma shimmer fades in over 8 minutes, its bursts nested inside each theta cycle. After a 20-minute hold it drifts down toward sleep and carries on quietly.",
+    harmony: { mode: "manual" }, placement: "right", journey: { on: true, settle: 3, emerge: 8, hold: 20, ending: "drift", sweep: false },
+    bands: [
+      { mode: "bin", beat: 6, carrier: 136.1, level: 0 },
+      { mode: "pac", ratio: 7, depth: 0.85, width: 3, phase0: 0, src: "noise", color: "pink", center: 1800, carrier: 400, level: -9 }
+    ] },
+  { id: "bridgesweep", name: "Bridge with climbing sweep",
+    note: "The Theta-to-Gamma Bridge, plus a sweep during Emerge: a binaural beat climbs from 6 to 25 Hz, then hands over to a pulse that climbs on to 42 Hz as the coupled gamma takes over.",
+    harmony: { mode: "manual" }, placement: "right", journey: { on: true, settle: 3, emerge: 8, hold: 20, ending: "drift", sweep: true },
+    bands: [
+      { mode: "bin", beat: 6, carrier: 136.1, level: 0 },
+      { mode: "pac", ratio: 7, depth: 0.85, width: 3, phase0: 0, src: "noise", color: "pink", center: 1800, carrier: 400, level: -9 }
+    ] },
   { id: "songdrift", name: "Gm–E♭–B♭–F drift", note: "A i–VI–III–VII progression in G minor, one chord every 30 s, with the Theta cluster's beats.",
     harmony: { mode: "prog", rootNote: 31, progSec: 30, progGlide: 6 }, placement: "centered",
     bands: [[4,0,"bin",0],[4,0,"bin",-3],[5,0,"bin",-12],[6,0,"bin",-15],[7,0,"bin",-18]] },
@@ -498,6 +550,29 @@ const PRESETS = [
   { id: "alpha", name: "Alpha cluster", note: "Alpha beats on A major 7th.",
     harmony: { mode: "chord", rootNote: 33, chord: "maj7" }, placement: "centered",
     bands: [[10,0,"bin",0],[8,0,"bin",-3],[9,0,"bin",-8],[11,0,"bin",-12],[12,0,"bin",-15],[10.5,0,"bin",-18]] }
+,
+  { id: "sky1", name: "Dogwhistle v1",
+    note: "After the open-source “UAP Whistle Summoner” v1.0.1 on CodePen, from an idea by JasonWilde108: a 7.83 Hz pulse on 100 Hz, a 528 Hz tone, 17 kHz pings every 3 s, a 2.5 kHz chirp every 10 s, a 432 Hz triangle pad and breathing white noise. Played at the original's own levels, clipping and all.",
+    harmony: { mode: "manual" }, placement: "centered", drive: { on: true, db: 3.52 },
+    bands: [
+      { mode: "am", beat: 7.83, carrier: 100, depth: 0.5, level: 0 },
+      { mode: "tone", carrier: 528, wave: "sine", level: -29.5 },
+      { mode: "ping", carrier: 17000, wave: "sine", every: 3, len: 50, env: "gate", level: -23.5 },
+      { mode: "ping", carrier: 2500, wave: "square", every: 10, len: 200, env: "decay", level: -17.5 },
+      { mode: "tone", carrier: 432, wave: "triangle", level: -37.5 },
+      { mode: "breath", rate: 15, color: "white", lp: 0, loop: 2, swell: 0.667, level: -29.5 }
+    ] },
+  { id: "sky2", name: "Dogwhistle v2",
+    note: "The same six layers, cleaned up: levels evened out, no clipping, and the breathing noise softened below 2 kHz.",
+    harmony: { mode: "manual" }, placement: "centered",
+    bands: [
+      { mode: "am", beat: 7.83, carrier: 100, depth: 0.5, level: 0 },
+      { mode: "tone", carrier: 528, wave: "sine", level: -29.5 },
+      { mode: "ping", carrier: 17000, wave: "sine", every: 3, len: 50, env: "gate", level: -23.5 },
+      { mode: "ping", carrier: 2500, wave: "square", every: 10, len: 200, env: "decay", level: -17.5 },
+      { mode: "tone", carrier: 432, wave: "triangle", level: -37.5 },
+      { mode: "breath", rate: 15, color: "white", lp: 2000, swell: 0.667, level: -29.5 }
+    ] }
 ];
 const MAX_BANDS = 16;
 
@@ -505,11 +580,12 @@ const MAX_BANDS = 16;
 const STORE = "beatbench.v1";
 let nextId = 1;
 const defaultHarmony = () => ({ mode: "manual", root: 50, start: 2, rootNote: 31, chord: "fifth", chords: PROGS.song.chords.map(c => c.slice()), progSec: 30, progGlide: 6, spacing: "open" });
+const J_DEF = () => ({ on: false, settle: 3, emerge: 8, hold: 20, ending: "drift", sweep: false });
 let state = {
   preset: "theta", edited: false, master: -8, placement: "centered",
   harmony: defaultHarmony(),
   noise: { type: "off", level: -18 }, drift: { on: false, depth: 0.2 },
-  fadeIn: 6, timer: 0, lock: false, drive: { on: false, db: 3.5 }, bands: []
+  fadeIn: 6, timer: 0, lock: false, drive: { on: false, db: 3.5 }, journey: J_DEF(), bands: []
 };
 let userPresets = [];
 
@@ -522,6 +598,7 @@ function loadPreset(p) {
   state.preset = p.id; state.edited = false;
   state.placement = p.placement || "centered";
   state.drive = Object.assign({ on: false, db: 3.5 }, p.drive || {});
+  state.journey = Object.assign(J_DEF(), p.journey || {});
   state.harmony = Object.assign(defaultHarmony(), JSON.parse(JSON.stringify(p.harmony || {})));
   state.bands = p.user ? p.bands.map(b => Object.assign({}, b, { id: nextId++ })) : presetToBands(p);
   applyHarmony();
@@ -530,6 +607,9 @@ function save() {
   try { localStorage.setItem(STORE, JSON.stringify({ state, userPresets, nextId })); } catch (e) {}
 }
 let saveT = 0; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 400); };
+// Never lose the last change: save at once when the page is hidden or closed.
+window.addEventListener("pagehide", () => { clearTimeout(saveT); save(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { clearTimeout(saveT); save(); } });
 function restore() {
   try {
     const raw = localStorage.getItem(STORE); if (!raw) return false;
@@ -538,6 +618,7 @@ function restore() {
     state.harmony = Object.assign(defaultHarmony(), d.state.harmony || {});
     if (d.state.harmony && !d.state.harmony.chords && PROGS[d.state.harmony.prog]) state.harmony.chords = PROGS[d.state.harmony.prog].chords.map(c => c.slice());
     state.drive = Object.assign({ on: false, db: 3.5 }, d.state.drive || {});
+    state.journey = Object.assign(J_DEF(), d.state.journey || {});
     userPresets = Array.isArray(d.userPresets) ? d.userPresets : [];
     nextId = Math.max(d.nextId || 1, ...state.bands.map(b => b.id + 1), 1);
     return true;
@@ -589,12 +670,30 @@ function DSPCore() {
     for (const h of list) h[1] /= pk || 1;
     return list;
   }
+  // Automation: [seconds, value] breakpoints become sample-indexed ones, read with a moving cursor.
+  function mkAuto(pts, sr) {
+    if (!pts || !pts.length) return null;
+    return { t: pts.map(q => Math.round(q[0] * sr)), v: pts.map(q => q[1]), i: 0 };
+  }
+  function autoAt(A, p) {
+    const t = A.t, v = A.v, n = t.length;
+    if (p <= t[0]) return v[0];
+    if (p >= t[n - 1]) return v[n - 1];
+    let i = A.i; if (i >= n - 1 || p < t[i]) i = 0;
+    while (i < n - 2 && p >= t[i + 1]) i++;
+    A.i = i;
+    const span = t[i + 1] - t[i];
+    return span > 0 ? v[i] + (v[i + 1] - v[i]) * (p - t[i]) / span : v[i + 1];
+  }
   function prep(d, sr) {
     const P = d.path;
     if (P) { P._S = Math.max(1, Math.round(P.sec * sr)); P._G = Math.max(1, Math.round(P.glide * sr)); P._o = Math.round(P.origin * sr); }
+    d._aAmp = mkAuto(d.autoAmp, sr); d._aFreq = mkAuto(d.autoFreq, sr); d._aDepth = mkAuto(d.autoDepth, sr); d._aWidth = mkAuto(d.autoWidth, sr);
+    if (d.am) d.am._aRate = mkAuto(d.am.autoRate, sr);
   }
   // Frequency of a tone at sample p: fixed, or following a chord path with straight-line glides.
   function fpath(d, p) {
+    if (d._aFreq) return autoAt(d._aFreq, p);
     const P = d.path; if (!P) return d.freq;
     let t = p - P._o; if (t < 0) t = 0;
     const k = Math.floor(t / P._S), c = t - k * P._S, len = P.targets.length, cur = P.targets[k % len];
@@ -662,11 +761,20 @@ function DSPCore() {
     }
     render(L, R, n) {
       L.fill(0); R.fill(0);
+      if (!this.aph || this.aph[0].length < n) this.aph = [new Float64Array(n), new Float64Array(n)];
+      this.aphHas = [false, false];
+      // Pass 1: everything except coupled gamma, which needs the anchor's phases from this block.
       for (const [id, v] of this.voices) {
         const k = v.def.kind;
         if (k === "tone") this.tone(v, v.def, L, R, n);
         else if (k === "event") this.event(v, v.def, L, R, n);
         else if (k === "noise") this.noiseV(v, v.def, L, R, n);
+        else continue;
+        if (v.dying && v.cur < 1e-5) this.voices.delete(id);
+      }
+      for (const [id, v] of this.voices) {
+        if (v.def.kind !== "pac") continue;
+        this.pac(v, v.def, L, R, n);
         if (v.dying && v.cur < 1e-5) this.voices.delete(id);
       }
       let ss = 0;
@@ -683,22 +791,71 @@ function DSPCore() {
     }
     tone(v, d, L, R, n) {
       const w = TAU / this.sr, ear = d.ear, H = v.harm, aA = this.aA, aF = this.aF, amp = d.amp, df = d.df || 0;
-      const am = d.am, amW = am ? TAU * am.rate / this.sr : 0, m = am ? am.m : 0, amN = 1 / (1 + m);
-      const dr = d.drift, drW = dr ? TAU * dr.rate / this.sr : 0;
+      const am = d.am, amW0 = am ? TAU * am.rate / this.sr : 0, m = am ? am.m : 0, amN = 1 / (1 + m), aR = am ? am._aRate : null;
+      const dr = d.drift, drW = dr ? TAU * dr.rate / this.sr : 0, aAmp = d._aAmp;
+      const rec = (d.anchor === 0 || d.anchor === 1) && !v.dying ? this.aph[d.anchor] : null;
+      if (rec) this.aphHas[d.anchor] = true;
       let ph = v.ph, amPh = v.amPh, cur = v.cur, f = v.f;
       for (let i = 0; i < n; i++) {
         const p = this.pos + i, ft = fpath(d, p) + df;
         f = f === null ? ft : f + (ft - f) * aF;
         cur += (amp - cur) * aA;
         let g = cur;
-        if (am) { g *= (1 + m * Math.sin(amPh)) * amN; amPh += amW; if (amPh > TAU) amPh -= TAU; }
+        if (aAmp) g *= autoAt(aAmp, p);
+        if (am) { g *= (1 + m * Math.sin(amPh)) * amN; amPh += aR ? TAU * autoAt(aR, p) / this.sr : amW0; if (amPh > TAU) amPh -= TAU; }
         if (dr) g *= 1 + dr.depth * Math.sin(drW * p);
+        if (rec) rec[i] = ph;
         const val = (H ? harmSum(H, ph) : Math.sin(ph)) * g;
         if (ear !== 1) L[i] += val;
         if (ear !== 0) R[i] += val;
         ph += w * f; if (ph > TAU) ph -= TAU;
       }
       v.ph = ph; v.amPh = amPh; v.cur = cur; v.f = f;
+    }
+    // Coupled gamma: a shimmer whose 40-odd Hz pulses are nested inside the theta beat. The theta phase is the
+    // binaural anchor's own interaural phase difference (right ear minus left), read sample by sample, so the bursts
+    // stay locked to the beat even while it glides. Gamma runs at an exact multiple of theta, so every theta cycle
+    // holds the same whole number of bursts.
+    pac(v, d, L, R, n) {
+      const sr = this.sr, hasA = this.aphHas[0] && this.aphHas[1], A0 = this.aph[0], A1 = this.aph[1];
+      const ratio = d.ratio, ph0 = d.phase0 || 0, aAmp = d._aAmp, aDep = d._aDepth, aWid = d._aWidth;
+      const nb = d.source === "noise" ? this.noise[d.type] : null;
+      if (d.source === "noise" && !nb) return;
+      let b0 = 0, b2 = 0, a1 = 0, a2 = 0;
+      if (nb) {   // band-pass around the shimmer's centre
+        const w0 = TAU * Math.min(d.center, sr * 0.45) / sr, Q = d.q || 0.7, al = Math.sin(w0) / (2 * Q), a0 = 1 + al;
+        b0 = al / a0; b2 = -al / a0; a1 = -2 * Math.cos(w0) / a0; a2 = (1 - al) / a0;
+      }
+      // Calibrate the filtered noise to the loudness of a full-scale sine, so the level control means the same
+      // whatever the noise colour or centre.
+      const key = d.type + "@" + d.center;
+      if (nb && v.nk !== key) {
+        let z1 = 0, z2 = 0, y1 = 0, y2 = 0, ss = 0; const m = Math.min(nb.n, sr), skip = 2000;
+        for (let k = 0; k < m; k++) { const x = nb.L[k], y = b0 * x + b2 * z2 - a1 * y1 - a2 * y2; z2 = z1; z1 = x; y2 = y1; y1 = y; if (k >= skip) ss += y * y; }
+        v.norm = 0.7071 / Math.sqrt(ss / (m - skip) + 1e-12); v.nk = key;
+      }
+      const nrm = nb ? v.norm : 1;
+      const s = v.st, wc = TAU * (d.freq || 400) / sr, thW = TAU * (d.theta || 6) / sr;
+      let cur = v.cur, th = v.th || 0, cph = v.ph;
+      for (let i = 0; i < n; i++) {
+        const p = this.pos + i;
+        cur += (d.amp - cur) * this.aA;
+        let dphi;
+        if (hasA) dphi = A1[i] - A0[i]; else { dphi = th; th += thW; if (th > TAU) th -= TAU; }
+        const depth = aDep ? autoAt(aDep, p) : d.depth, width = aWid ? autoAt(aWid, p) : d.width;
+        const e = Math.pow(0.5 + 0.5 * Math.cos(dphi - ph0), width);
+        const gate = 0.5 - 0.5 * Math.cos(ratio * dphi);
+        let g = cur * (1 - depth + depth * e) * gate;
+        if (aAmp) g *= autoAt(aAmp, p);
+        let xl, xr;
+        if (nb) {
+          const ni = p % nb.n, inL = nb.L[ni], inR = nb.R[ni];
+          xl = b0 * inL + b2 * s[1] - a1 * s[2] - a2 * s[3]; s[1] = s[0]; s[0] = inL; s[3] = s[2]; s[2] = xl;
+          xr = b0 * inR + b2 * s[5] - a1 * s[6] - a2 * s[7]; s[5] = s[4]; s[4] = inR; s[7] = s[6]; s[6] = xr;
+        } else { xl = xr = Math.sin(cph); cph += wc; if (cph > TAU) cph -= TAU; }
+        L[i] += xl * g * nrm; R[i] += xr * g * nrm;
+      }
+      v.cur = cur; v.th = th; v.ph = cph;
     }
     // Repeating short sounds (pings, chirps). Each one starts a fresh oscillator at phase 0, as the original does.
     event(v, d, L, R, n) {
@@ -801,7 +958,10 @@ function makeNoise(key, sr, N) {
 function noiseTypesNeeded() {
   const t = new Set();
   if (state.noise.type !== "off") t.add(state.noise.type);
-  state.bands.forEach(b => { if (b.mode === "breath") t.add((b.color || "white") + (b.loop ? ":" + b.loop : "")); });
+  state.bands.forEach(b => {
+    if (b.mode === "breath") t.add((b.color || "white") + (b.loop ? ":" + b.loop : ""));
+    if (b.mode === "pac" && b.src !== "tone") t.add(b.color || "pink");
+  });
   return t;
 }
 
@@ -816,38 +976,121 @@ function normGain() {
     const a = lin(b.level);
     if (isTonal(b)) { sq += a * a; peak += a * dr; }
     else if (b.mode === "breath") { sq += 0.3 * a * a; peak += a; }
+    else if (b.mode === "pac") { sq += 0.2 * a * a; peak += a; }
     else peak += a;   // pings and chirps: brief, so they count toward peaks only
   });
+  const anchor = state.journey && state.journey.on && state.journey.sweep ? state.bands.find(b => b.mode === "bin" && b.on) : null;
+  if (anchor) peak += 2 * lin(anchor.level) * lin(-10);
   const nz = state.noise.type !== "off" ? lin(state.noise.level) : 0;
   if (!sq && !peak && !nz) return 0;
   const loud = sq > 0 ? 0.5 / Math.sqrt(sq) : 1;
   return Math.min(loud, 0.92 / (peak + nz * 0.95));
 }
-function buildPatch() {
-  const h = state.harmony, voices = [];
+
+/* ---------- journeys ----------
+   A journey shapes the session over time: Settle (the theta anchor alone), Emerge (coupled gamma fades in and its
+   bursts sharpen), Hold, then an ending that fades gamma and eases theta down. Times are seconds from the start. */
+function journeyTimes() {
+  const j = state.journey, S = j.settle * 60, E = j.emerge * 60, H = j.hold > 0 ? j.hold * 60 : Infinity, endAt = S + E + H;
+  const R = !isFinite(H) ? 0 : j.ending === "drift" ? 15 * 60 : j.ending === "return" ? 3 * 60 : 0;
+  return { S, E, H, endAt, R, total: isFinite(endAt) ? endAt + R : Infinity };
+}
+const smooth01 = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+const logLerp = (a, b, u) => a * Math.pow(b / a, Math.max(0, Math.min(1, u)));
+function curve(t0, t1, fn, step) { const pts = []; for (let t = t0; t < t1; t += step) pts.push([t, fn(t)]); pts.push([t1, fn(t1)]); return pts; }
+function journeyBeat(beat0, J) {
+  if (!isFinite(J.endAt) || !J.R) return null;
+  const target = state.journey.ending === "drift" ? Math.min(beat0, 3) : beat0 * 5 / 6;
+  return [[0, beat0], [J.endAt, beat0], ...curve(J.endAt, J.endAt + J.R, t => logLerp(beat0, target, smooth01((t - J.endAt) / J.R)), 5)];
+}
+function journeyGammaAmp(J) {
+  const pts = [[0, 0], [J.S, 0], ...curve(J.S, J.S + J.E, t => Math.pow(smooth01((t - J.S) / J.E), 2), 4)];
+  if (isFinite(J.endAt) && J.R) pts.push(...curve(J.endAt, J.endAt + 180, t => Math.pow(1 - smooth01((t - J.endAt) / 180), 2), 4));
+  return pts;
+}
+// Optional sweep during Emerge: a binaural beat climbing from theta to 25 Hz (where binaural still fuses), handing
+// over to a pulse that climbs on to the gamma rate, then giving way to the coupled gamma.
+function sweepVoices(b, J, abs, pac) {
+  const S = J.S, E = J.E, a = lin(b.level) * lin(-10), c = round2(b.carrier * 1.5), th = b.beat;
+  const top = pac ? th * Math.max(1, Math.round(pac.ratio)) : 40;
+  const beatPts = [[0, th], [S, th], ...curve(S, S + 0.6 * E, t => logLerp(th, 25, (t - S) / (0.6 * E)), 2)];
+  const binAmp = abs([[0, 0], [S, 0], ...curve(S, S + 30, t => smooth01((t - S) / 30), 2), [S + 0.55 * E, 1],
+    ...curve(S + 0.55 * E, S + 0.7 * E, t => 1 - smooth01((t - S - 0.55 * E) / (0.15 * E)), 2)]);
+  const amRate = abs([[0, 25], [S + 0.55 * E, 25], ...curve(S + 0.55 * E, S + 0.9 * E, t => logLerp(25, top, (t - S - 0.55 * E) / (0.35 * E)), 2)]);
+  const amAmp = abs([[0, 0], [S + 0.55 * E, 0], ...curve(S + 0.55 * E, S + 0.7 * E, t => smooth01((t - S - 0.55 * E) / (0.15 * E)), 2),
+    [S + 0.85 * E, 1], ...curve(S + 0.85 * E, S + E, t => 1 - smooth01((t - S - 0.85 * E) / (0.15 * E)), 2)]);
+  return [
+    { id: "swL", kind: "tone", wave: "sine", ear: 0, amp: a, freq: c, path: null, am: null, drift: null, autoFreq: abs(beatPts.map(([t]) => [t, c])), autoAmp: binAmp },
+    { id: "swR", kind: "tone", wave: "sine", ear: 1, amp: a, freq: c + th, path: null, am: null, drift: null, autoFreq: abs(beatPts.map(([t, bt]) => [t, c + bt])), autoAmp: binAmp },
+    { id: "swA", kind: "tone", wave: "sine", ear: 2, amp: a, freq: c, path: null, am: { rate: 25, m: 1, autoRate: amRate }, drift: null, autoAmp: amAmp }
+  ];
+}
+// The Binaural band a Coupled γ band rides on: the nearest one above it, otherwise the first one.
+function linkedAnchor(bi) {
+  for (let j = bi - 1; j >= 0; j--) if (state.bands[j].mode === "bin" && state.bands[j].on) return state.bands[j];
+  return state.bands.find(b => b.mode === "bin" && b.on) || null;
+}
+function journeyStage() {
+  if (!state.journey || !state.journey.on || !playing) return null;
+  const t = Math.max(0, clockSec() - startedAt), T = journeyTimes(), end = state.journey.ending === "drift" ? "Drift" : "Return";
+  if (t < T.S) return { name: "Settle", t, len: T.S };
+  if (t < T.S + T.E) return { name: "Emerge", t: t - T.S, len: T.E };
+  if (t < T.endAt || !T.R) return { name: "Hold", t: t - T.S - T.E, len: T.R ? T.H : Infinity };
+  if (t < T.endAt + T.R) return { name: end, t: t - T.endAt, len: T.R };
+  return { name: "Rest", t: t - T.endAt - T.R, len: Infinity };
+}
+
+function buildPatch(origin) {
+  if (origin == null) origin = progOrigin;
+  const h = state.harmony, voices = [], J = state.journey && state.journey.on ? journeyTimes() : null;
   const tonal = state.bands.filter(isTonal);
+  const anchorBand = state.bands.find(b => b.mode === "bin" && b.on) || null;
+  const pacs = state.bands.filter(b => b.mode === "pac" && b.on);
+  const anchorFor = pacs.length ? linkedAnchor(state.bands.indexOf(pacs[0])) : null;
+  const abs = (pts) => pts.map(([t, v]) => [t + origin, v]);
   state.bands.forEach((b) => {
     if (!b.on) return;
     const a = lin(b.level), id = "b" + b.id;
-    const drift = state.drift.on ? { rate: 1 / driftPeriod(b), depth: state.drift.depth } : null;
+    const drift = state.drift.on && b.mode !== "pac" ? { rate: 1 / driftPeriod(b), depth: state.drift.depth } : null;
     if (isTonal(b)) {
       const ti = tonal.indexOf(b), targets = progCache && progCache[ti] ? progCache[ti] : null;
       const path = (map) => targets ? { targets: targets.map(map), sec: h.progSec, glide: glideSec(), origin: progOrigin, cyclic: false } : null;
       if (b.mode === "bin") {
         const mL = (c) => earsFor(b, c)[0], mR = (c) => earsFor(b, c)[1];
-        voices.push({ id: id + "L", kind: "tone", wave: "sine", ear: 0, amp: a, freq: mL(b.carrier), path: path(mL), am: null, drift });
-        voices.push({ id: id + "R", kind: "tone", wave: "sine", ear: 1, amp: a, freq: mR(b.carrier), path: path(mR), am: null, drift });
+        const vL = { id: id + "L", kind: "tone", wave: "sine", ear: 0, amp: a, freq: mL(b.carrier), path: path(mL), am: null, drift };
+        const vR = { id: id + "R", kind: "tone", wave: "sine", ear: 1, amp: a, freq: mR(b.carrier), path: path(mR), am: null, drift };
+        if (b === anchorFor) { vL.anchor = 0; vR.anchor = 1; }
+        if (J && b === anchorBand && !targets) {
+          const beats = journeyBeat(b.beat, J);
+          if (beats) {
+            const at = (bt) => earsFor(Object.assign({}, b, { beat: bt }), b.carrier);
+            vL.autoFreq = abs(beats.map(([t, bt]) => [t, at(bt)[0]])); vR.autoFreq = abs(beats.map(([t, bt]) => [t, at(bt)[1]]));
+          }
+          if (state.journey.ending === "drift" && isFinite(J.endAt)) vL.autoAmp = vR.autoAmp = abs([[J.endAt, 1], [J.endAt + J.R, 0.5]]);
+        }
+        voices.push(vL, vR);
       } else if (b.mode === "am") {
         voices.push({ id: id + "A", kind: "tone", wave: "sine", ear: 2, amp: a, freq: b.carrier, path: path(c => c), am: { rate: b.beat, m: b.depth == null ? 1 : b.depth }, drift });
       } else {
         voices.push({ id: id + "T", kind: "tone", wave: b.wave || "sine", ear: 2, amp: a, freq: b.carrier, path: path(c => c), am: null, drift });
       }
     } else if (b.mode === "ping") {
-      voices.push({ id: id + "P", kind: "event", wave: b.wave || "sine", amp: a, freq: b.carrier, every: b.every, dur: b.len / 1000, first: b.every, origin: progOrigin, env: b.env || "gate" });
+      voices.push({ id: id + "P", kind: "event", wave: b.wave || "sine", amp: a, freq: b.carrier, every: b.every, dur: b.len / 1000, first: b.every, origin, env: b.env || "gate" });
     } else if (b.mode === "breath") {
       voices.push({ id: id + "N", kind: "noise", type: (b.color || "white") + (b.loop ? ":" + b.loop : ""), mono: true, amp: a, lfo: { rate: b.rate / 60, depth: b.swell == null ? 0.667 : b.swell }, lowpass: b.lp || 0 });
+    } else if (b.mode === "pac") {
+      const anc = linkedAnchor(state.bands.indexOf(b));
+      const v = { id: id + "G", kind: "pac", amp: a, ratio: Math.max(1, Math.round(b.ratio)), depth: b.depth, width: b.width, phase0: Number(b.phase0) || 0,
+        source: b.src === "tone" ? "tone" : "noise", type: b.color || "pink", center: b.center || 1800, q: 0.7, freq: b.carrier, theta: anc ? anc.beat : 6 };
+      if (J) {
+        v.autoAmp = abs(journeyGammaAmp(J));
+        v.autoDepth = abs([[0, 0.35 * b.depth], [J.S, 0.35 * b.depth], [J.S + J.E, b.depth]]);
+        v.autoWidth = abs([[0, 1], [J.S, 1], [J.S + J.E, b.width]]);
+      }
+      voices.push(v);
     }
   });
+  if (J && state.journey.sweep && anchorBand) voices.push(...sweepVoices(anchorBand, J, abs, pacs[0]));
   if (state.noise.type !== "off") voices.push({ id: "bed", kind: "noise", type: state.noise.type, mono: false, amp: lin(state.noise.level), lfo: null, lowpass: 0 });
   return state.drive && state.drive.on
     ? { master: lin(state.master), drive: lin(state.drive.db), voices }
@@ -1143,6 +1386,7 @@ function tickClock() {
   if (stopping) { c.textContent = "Fading out…"; return; }
   const now = clockSec(), el = now - startedAt;
   let s = (el < state.fadeIn ? "Fading in " : "Playing ") + fmt(el);
+  const js = journeyStage(); if (js) s = js.name + " " + fmt(js.t) + (isFinite(js.len) ? " / " + fmt(js.len) : "");
   if (progCache) s += " · " + progNames(Number(state.harmony.rootNote), progChords())[progIndex()];
   if (timerEnd) s += " · sleep " + fmt(timerEnd - now);
   c.textContent = s;
@@ -1164,12 +1408,42 @@ setInterval(() => {
   tickClock();
   if (progCache && !stopping) { const k = progIndex(); if (k !== lastChord) { lastChord = k; applyHarmony(); updateReadouts(); } }
   renderChordNow();
+  if (state.journey.on) renderJourneyStrip();
 }, 1000);
 
 function renderTally() {
   const on = state.bands.filter(b => b.on);
   const carriers = on.reduce((s, b) => s + (b.mode === "bin" ? 2 : isTonal(b) ? 1 : 0), 0);
   $("#tally").innerHTML = "<b>" + on.length + "</b> bands · <b>" + carriers + "</b> carriers";
+}
+const ENDINGS = { drift: "Drift toward sleep", return: "Return to theta", stay: "Keep going" };
+function renderJourney() {
+  const j = state.journey;
+  $("#jOn").checked = !!j.on; $("#jBody").hidden = !j.on;
+  $("#jSettle").value = String(j.settle); $("#jEmerge").value = String(j.emerge); $("#jHold").value = String(j.hold); $("#jEnding").value = j.ending; $("#jSweep").checked = !!j.sweep;
+  $("#jEnding").disabled = !(j.hold > 0);
+  const anchor = state.bands.find(b => b.mode === "bin" && b.on), pac = state.bands.find(b => b.mode === "pac" && b.on);
+  const hints = {
+    drift: "After Hold, the gamma shimmer fades over 3 min while theta glides down to 3 Hz and softens over 15 min. Then it carries on quietly, for drifting into sleep.",
+    return: "After Hold, the gamma shimmer fades over 3 min while theta eases down to 5 Hz. Then theta carries on alone.",
+    stay: "Theta and gamma carry on until you stop."
+  };
+  let hint = j.hold > 0 ? hints[j.ending] : "Hold lasts until you stop.";
+  if (!anchor) hint = "Add a Binaural band: its beat is the theta anchor the journey is built on. " + hint;
+  else if (!pac) hint += " Add a Coupled γ band for the gamma shimmer.";
+  $("#jHint").textContent = hint;
+  renderJourneyStrip(); renderSummaries();
+}
+function renderJourneyStrip() {
+  const el = $("#jStrip"); if (!el || !state.journey.on) return;
+  const T = journeyTimes(), j = state.journey;
+  const segs = [["Settle", T.S], ["Emerge", T.E], ["Hold", isFinite(T.H) ? T.H : Math.max(T.S + T.E, 600)]];
+  if (T.R) segs.push([j.ending === "drift" ? "Drift" : "Return", T.R]);
+  const tot = segs.reduce((a, x) => a + x[1], 0), st = journeyStage();
+  let pos = null;
+  if (st) { if (st.name === "Rest") pos = 1; else { let acc = 0; for (const [nm, len] of segs) { if (nm === st.name) { pos = (acc + Math.min(st.t, len)) / tot; break; } acc += len; } } }
+  el.innerHTML = segs.map(([nm, len], i) => '<span class="js' + i + '" style="flex:' + len + '">' + nm + (nm === "Hold" && !isFinite(T.H) ? " ∞" : "") + "</span>").join("") +
+    (pos != null ? '<i style="left:' + (pos * 100).toFixed(2) + '%"></i>' : "");
 }
 function renderSummaries() {
   const h = state.harmony, root = Number(h.rootNote);
@@ -1179,6 +1453,8 @@ function renderSummaries() {
     : h.mode === "series" ? "Harmonic series on " + h.root + " Hz"
     : h.mode === "chord" ? noteName(root) + " " + CHORDS[h.chord].label.toLowerCase() + " · " + sp
     : progNames(root, progChords()).join("–") + " · " + fmt(h.progSec) + " each · " + sp;
+  const jj = state.journey;
+  $("#sumJourney").textContent = jj.on ? jj.settle + " + " + jj.emerge + " + " + (jj.hold > 0 ? jj.hold : "∞") + " min" + (jj.hold > 0 ? " · " + ({ drift: "to sleep", return: "return", stay: "stay" })[jj.ending] : "") + (jj.sweep ? " · sweep" : "") : "Off";
   const ex = [];
   if (state.noise.type !== "off") ex.push(state.noise.type + " noise");
   if (state.drift.on) ex.push("drift");
@@ -1186,7 +1462,7 @@ function renderSummaries() {
   if (state.timer) ex.push("sleep " + state.timer + " min");
   if (state.lock) ex.push("lock-screen mode");
   $("#sumExtras").textContent = ex.length ? ex.join(" · ") : "All off";
-  $("#sumLoop").textContent = h.mode === "prog" ? "One " + fmt(exportSeconds()) + " cycle" : fmt(exportSeconds()) + " loop";
+  $("#sumLoop").textContent = state.journey.on ? "Session file" : h.mode === "prog" ? "One " + fmt(exportSeconds()) + " cycle" : fmt(exportSeconds()) + " loop";
 }
 function markEdited() {
   if (!state.edited) { state.edited = true; renderPresets(); }
@@ -1195,7 +1471,7 @@ function markEdited() {
 function changed(structural) {
   applyHarmony();
   if (structural) renderBands(); else updateReadouts();
-  renderTally(); renderSummaries(); sync(); saveSoon();
+  renderTally(); renderSummaries(); renderJourney(); sync(); saveSoon();
 }
 
 /* toast with undo */
@@ -1246,7 +1522,7 @@ function renderPresets() {
 // Spoken values for sliders ("−3 dB", "50%"), not bare numbers.
 function vt(el) {
   const v = Number(el.value), f = el.dataset.vt;
-  el.setAttribute("aria-valuetext", f === "pct" ? Math.round(v * 100) + "%" : f === "plus" ? "+" + v + " dB" : v + " dB");
+  el.setAttribute("aria-valuetext", f === "pct" ? Math.round(v * 100) + "%" : f === "plus" ? "+" + v + " dB" : f === "num" ? String(v) : v + " dB");
 }
 const vtAll = () => document.querySelectorAll("input[type=range][data-vt]").forEach(vt);
 document.addEventListener("input", (e) => { if (e.target.matches && e.target.matches("input[type=range][data-vt]")) vt(e.target); }, true);
@@ -1293,21 +1569,25 @@ const TYPES = {
   am:     { label: "Pulse",    key: "beat",    unit: "Hz",   step: 0.5, min: 0.1, max: 100,   dec: 2 },
   tone:   { label: "Tone",     key: "carrier", unit: "Hz",   step: 1,   min: 20,  max: 20000, dec: 2 },
   ping:   { label: "Pings",    key: "every",   unit: "s",    step: 0.5, min: 0.5, max: 120,   dec: 1 },
-  breath: { label: "Breath",   key: "rate",    unit: "/min", step: 0.5, min: 1,   max: 30,    dec: 1 }
+  breath: { label: "Breath",   key: "rate",    unit: "/min", step: 0.5, min: 1,   max: 30,    dec: 1 },
+  pac:    { label: "Coupled γ", key: "ratio", unit: "× θ", step: 1, min: 2, max: 12, dec: 0 }
 };
 const TYPE_DEFAULTS = {
   bin: { beat: 4 }, am: { beat: 4, depth: 1 }, tone: { wave: "sine" },
   ping: { carrier: 1000, wave: "sine", every: 3, len: 50, env: "gate" },
-  breath: { rate: 6, color: "pink", lp: 1500, swell: 0.6 }
+  breath: { rate: 6, color: "pink", lp: 1500, swell: 0.6 },
+  pac: { ratio: 7, depth: 0.85, width: 3, phase0: 0, src: "noise", color: "pink", center: 1800, carrier: 400, level: -9 }
 };
 function symFor(b) {
   if (b.mode === "tone") return "∿";
   if (b.mode === "ping") return "✦";
   if (b.mode === "breath") return "≈";
+  if (b.mode === "pac") return "γ";
   return bandSymbol(b.beat);
 }
 function stepperLocked(b) { return b.mode === "tone" && state.harmony.mode !== "manual"; }
 function bandWarn(b) {
+  if (b.mode === "pac" && !linkedAnchor(state.bands.indexOf(b))) return "Coupled γ needs a Binaural band that is on: that band's beat sets the theta rhythm the gamma rides on.";
   if (b.mode === "bin" || b.mode === "am") {
     const [fl, fr] = ears(b);
     if (b.mode === "bin" && b.beat > 30) return "Above about 30 Hz, binaural beats fade into roughness. Pulse type carries this rate better.";
@@ -1329,6 +1609,11 @@ function bandInfo(b) {
 function readoutHTML(b) { return '<span class="tyl">' + TYPES[b.mode].label + "</span>" + readoutCore(b); }
 function readoutCore(b) {
   const h = state.harmony;
+  if (b.mode === "pac") {
+    const anc = linkedAnchor(state.bands.indexOf(b)), th = anc ? anc.beat : 6, n = Math.max(1, Math.round(b.ratio));
+    return "<span>" + round2(th * n) + " Hz = " + n + " × " + th + " Hz θ</span><span>" + (b.src === "tone" ? b.carrier + " Hz tone" : (b.color || "pink") + " shimmer near " + b.center + " Hz") +
+      "</span><span>coupling " + Math.round(b.depth * 100) + "%</span>" + (anc ? "<span>on band " + (state.bands.indexOf(anc) + 1) + "</span>" : "");
+  }
   if (b.mode === "ping") return "<span>" + b.carrier + " Hz " + (b.wave || "sine") + "</span><span>" + b.len + " ms " + (b.env === "decay" ? "decay" : "gate") + "</span><span>every " + b.every + " s</span>";
   if (b.mode === "breath") return "<span>" + (b.color || "white") + " noise</span><span>" + b.rate + " breaths/min</span>" + (b.lp ? "<span>below " + b.lp + " Hz</span>" : "");
   const ti = state.bands.filter(isTonal).indexOf(b);
@@ -1353,7 +1638,7 @@ function updateReadouts() {
     el.querySelector(".b-lvl output").textContent = b.level + " dB";
     const mute = el.querySelector(".mute"); mute.textContent = b.on ? "Mute" : "Muted"; mute.setAttribute("aria-pressed", String(!b.on));
     // Every control names its band, so a screen reader user always knows which band they are in.
-    const n = bi + 1, what = T.key === "beat" ? "beat" : T.key === "carrier" ? "pitch" : T.key === "every" ? "interval" : "breath rate";
+    const n = bi + 1, what = T.key === "beat" ? "beat" : T.key === "carrier" ? "pitch" : T.key === "every" ? "interval" : T.key === "ratio" ? "gamma multiple" : "breath rate";
     el.setAttribute("aria-label", "Band " + n + ": " + T.label + ", " + b[T.key] + " " + T.unit + (b.on ? "" : ", muted"));
     el.querySelector(".dn").setAttribute("aria-label", "Lower " + what + ", band " + n);
     el.querySelector(".up").setAttribute("aria-label", "Raise " + what + ", band " + n);
@@ -1390,6 +1675,15 @@ function detailsHTML(b) {
     h += '<label class="field"><span>Noise</span><select class="co" id="co-' + id + '">' + opt("white", "White", b.color) + opt("pink", "Pink", b.color) + opt("brown", "Brown", b.color) + "</select></label>" +
       '<label class="field"><span>High cut (Hz)</span><input class="lp" id="lp-' + id + '" type="number" inputmode="decimal" min="0" max="20000" step="50" value="' + (b.lp || 0) + '"></label>' +
       '<label class="field wide"><span>Swell depth</span><div class="rng"><input class="sw" data-vt="pct" id="sw-' + id + '" type="range" min="0.1" max="1" step="0.05" value="' + (b.swell == null ? 0.667 : b.swell) + '"><output class="swo">' + Math.round((b.swell == null ? 0.667 : b.swell) * 100) + "%</output></div></label>";
+  }
+  if (b.mode === "pac") {
+    h += '<label class="field"><span>Shimmer source</span><select class="ps" id="ps-' + id + '">' + opt("noise", "Filtered noise", b.src) + opt("tone", "Tone", b.src) + "</select></label>";
+    if (b.src === "tone") h += '<label class="field"><span>Pitch (Hz)</span><input id="car-' + id + '" class="car" type="number" inputmode="decimal" min="20" max="20000" step="1"></label>';
+    else h += '<label class="field"><span>Noise</span><select class="co" id="co-' + id + '">' + opt("pink", "Pink", b.color) + opt("white", "White", b.color) + opt("brown", "Brown", b.color) + "</select></label>" +
+      '<label class="field"><span>Centre (Hz)</span><input class="ce" id="ce-' + id + '" type="number" inputmode="decimal" min="100" max="12000" step="50" value="' + b.center + '"></label>';
+    h += '<label class="field"><span>Bursts land when the ears are</span><select class="p0" id="p0-' + id + '">' + opt("0", "In phase", Number(b.phase0) || 0) + opt(String(Math.PI), "Out of phase", Number(b.phase0) || 0) + "</select></label>";
+    h += '<label class="field wide"><span>Coupling depth</span><div class="rng"><input class="dep" data-vt="pct" id="dep-' + id + '" type="range" min="0" max="1" step="0.05" value="' + b.depth + '"><output class="depo">' + Math.round(b.depth * 100) + "%</output></div></label>";
+    h += '<label class="field wide"><span>Burst shape, from smooth swell to tight burst</span><div class="rng"><input class="wd" data-vt="num" id="wd-' + id + '" type="range" min="1" max="8" step="0.5" value="' + b.width + '"><output class="wdo">' + b.width + "</output></div></label>";
   }
   h += "</div>";
   if ((b.mode === "bin" || b.mode === "am" || b.mode === "tone") && !manual) h += '<p class="small">The carrier follows the Harmony settings. Set Harmony to Manual to choose your own.</p>';
@@ -1446,6 +1740,10 @@ function bandEl(b) {
   on(".en", "change", (x) => { b.env = x.value; markEdited(); changed(false); });
   on(".co", "change", (x) => { b.color = x.value; markEdited(); changed(false); });
   on(".lp", "input", (x) => { const v = parseFloat(x.value); if (v >= 0 && v <= 20000) { b.lp = v; markEdited(); changed(false); } });
+  on(".ps", "change", (x) => { b.src = x.value; markEdited(); changed(true); });
+  on(".ce", "input", (x) => { const v = parseFloat(x.value); if (v >= 100 && v <= 12000) { b.center = v; markEdited(); changed(false); } });
+  on(".p0", "change", (x) => { b.phase0 = Number(x.value); markEdited(); changed(false); });
+  on(".wd", "input", (x) => { b.width = Number(x.value); el.querySelector(".wdo").textContent = b.width; markEdited(); changed(false); });
   on(".sw", "input", (x) => { b.swell = Number(x.value); el.querySelector(".swo").textContent = Math.round(b.swell * 100) + "%"; markEdited(); changed(false); });
   el.querySelector(".rm").addEventListener("click", () => {
     const idx = state.bands.indexOf(b); if (idx < 0) return;
@@ -1474,7 +1772,7 @@ function renderExtras() {
   if (!ok) { $("#lockNote").textContent = "This browser can't stream audio this way. Chrome on Android can."; $("#lockNote").hidden = false; }
   renderSummaries(); vtAll();
 }
-function renderAll() { renderPresets(); renderHarmony(); renderBands(); renderExtras(); renderTally(); renderTransport(); }
+function renderAll() { renderPresets(); renderJourney(); renderHarmony(); renderBands(); renderExtras(); renderTally(); renderTransport(); }
 
 /* Small pictures of each band's rhythm, drawn only for opened bands. */
 let rafOn = false, palette = null;
@@ -1499,6 +1797,11 @@ function drawAll() {
       if (b.mode === "bin") v = Math.sin(2 * Math.PI * b.beat * u);
       else if (b.mode === "am") v = Math.sin(2 * Math.PI * b.beat * u);
       else if (b.mode === "ping") { const s = (u * 30) % b.every; v = s < Math.max(0.15, b.len / 1000) ? 1 : -0.9; }
+      else if (b.mode === "pac") {   // half a second: the theta swell with the gamma bursts inside it
+        const anc = linkedAnchor(state.bands.indexOf(b)), dphi = 2 * Math.PI * (anc ? anc.beat : 6) * u * 0.5;
+        const e = Math.pow(0.5 + 0.5 * Math.cos(dphi - (Number(b.phase0) || 0)), b.width);
+        v = (1 - b.depth + b.depth * e) * (0.5 - 0.5 * Math.cos(Math.round(b.ratio) * dphi)) * 2 - 1;
+      }
       else if (b.mode === "breath") v = Math.sin(2 * Math.PI * b.rate * u);
       else v = 0.6;
       const y = H / 2 - v * amp;
@@ -1609,12 +1912,22 @@ $("#timer").addEventListener("change", (e) => { state.timer = Number(e.target.va
 $("#lockMode").addEventListener("change", (e) => { state.lock = e.target.checked; $("#lockNote").hidden = true; renderSummaries(); saveSoon(); });
 $("#driveOn").addEventListener("change", (e) => { state.drive.on = e.target.checked; markEdited(); renderExtras(); changed(false); });
 $("#driveDb").addEventListener("input", (e) => { state.drive.db = Number(e.target.value); $("#driveOut").textContent = "+" + state.drive.db + " dB"; markEdited(); changed(false); });
+const jSet = (k, v) => { state.journey[k] = v; markEdited(); renderJourney(); renderExportInfo(); sync(); saveSoon(); };
+$("#jOn").addEventListener("change", (e) => jSet("on", e.target.checked));
+$("#jSettle").addEventListener("change", (e) => jSet("settle", Number(e.target.value)));
+$("#jEmerge").addEventListener("change", (e) => jSet("emerge", Number(e.target.value)));
+$("#jHold").addEventListener("change", (e) => jSet("hold", Number(e.target.value)));
+$("#jEnding").addEventListener("change", (e) => jSet("ending", e.target.value));
+$("#jSweep").addEventListener("change", (e) => jSet("sweep", e.target.checked));
+$("#presetsOut").addEventListener("click", savePresetsFile);
+$("#presetsIn").addEventListener("click", () => $("#presetsFile").click());
+$("#presetsFile").addEventListener("change", (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) restorePresetsFile(f); });
 $("#loopLen").addEventListener("change", () => { renderExportInfo(); renderSummaries(); });
 $("#cancelSave").addEventListener("click", () => { $("#saveRow").hidden = true; $("#presetName").value = ""; });
 $("#savePreset").addEventListener("click", () => {
   const inp = $("#presetName"), name = inp.value.trim();
   if (!name) { inp.focus(); inp.placeholder = "Type a name first"; return; }
-  const p = { id: "u" + Date.now(), name, user: true, note: "Your preset.", placement: state.placement, drive: Object.assign({}, state.drive),
+  const p = { id: "u" + Date.now(), name, user: true, note: "Your preset.", placement: state.placement, drive: Object.assign({}, state.drive), journey: Object.assign({}, state.journey),
     harmony: JSON.parse(JSON.stringify(state.harmony)), bands: state.bands.map(b => Object.assign({}, b)) };
   userPresets.push(p); state.preset = p.id; state.edited = false; inp.value = ""; $("#saveRow").hidden = true;
   renderPresets(); saveSoon(); toast("Saved “" + name + "”");
@@ -1632,6 +1945,19 @@ function exportSeconds() {
   return h.mode === "prog" ? h.progSec * progLen() : Number($("#loopLen").value);
 }
 function renderExportInfo() {
+  const j = state.journey && state.journey.on;
+  $("#loopRow").hidden = !!j; $("#sessRow").hidden = !j;
+  $("#loopHint").textContent = j ? "A journey doesn't repeat, so it saves as one long compressed file (WebM with Opus audio) that plays in most players, Android's included." : "A WAV of the current mix whose end meets its start exactly. Set any player to repeat it.";
+  if (!j) { renderLoopInfo(); return; }
+  const sel = $("#sessLen"), keep = sel.value, T = journeyTimes(), opts = [30, 45, 60, 90].map(m => [m * 60, m + " min"]);
+  if (isFinite(T.total) && T.total <= 5400 && !opts.some(o => o[0] === T.total)) opts.unshift([T.total, "Whole, " + Math.round(T.total / 60) + " min"]);
+  sel.innerHTML = opts.map(([v, l]) => '<option value="' + v + '">' + l + "</option>").join("");
+  sel.value = opts.some(o => String(o[0]) === keep) ? keep : String(opts[0][0]);
+  const ok = !!(window.AudioEncoder && window.AudioData);
+  $("#sessBtn").disabled = !ok;
+  $("#exportInfo").textContent = ok ? "About " + Math.round(Number(sel.value) / 60 * 0.96) + " MB. The last 20 s fade out." : "This browser can't encode audio files. Chrome can.";
+}
+function renderLoopInfo() {
   const prog = state.harmony.mode === "prog", T = exportSeconds(), mb = Math.round(T * 44100 * 4 / 1048576);
   $("#loopLen").hidden = prog;
   $("#exportInfo").textContent = prog
@@ -1700,6 +2026,142 @@ function zipStore(name, data) {
   e.setUint32(12, 46 + nb.length, true); e.setUint32(16, 30 + nb.length + size, true);
   return new Blob([lh, nb, data, cd, nb, e], { type: "application/zip" });
 }
+/* ---------- session files (journeys) ---------- */
+const WebM = (() => {
+  const cat = (arrs) => { let n = 0; for (const a of arrs) n += a.length; const o = new Uint8Array(n); let k = 0; for (const a of arrs) { o.set(a, k); k += a.length; } return o; };
+  const idB = (id) => { const b = []; while (id > 0) { b.unshift(id & 255); id = Math.floor(id / 256); } return Uint8Array.from(b); };
+  const sizeB = (n) => { let len = 1; while (n >= Math.pow(2, 7 * len) - 1) len++; const b = new Uint8Array(len); let v = n; for (let i = len - 1; i >= 0; i--) { b[i] = v & 255; v = Math.floor(v / 256); } b[0] |= 1 << (8 - len); return b; };
+  const el = (id, payload) => cat([idB(id), sizeB(payload.length), payload]);
+  const uint = (id, v) => { const b = []; do { b.unshift(v & 255); v = Math.floor(v / 256); } while (v > 0); return el(id, Uint8Array.from(b)); };
+  const str = (id, s) => el(id, new TextEncoder().encode(s));
+  const flt = (id, v) => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return el(id, b); };
+  function head(sr, skip) {
+    const b = new Uint8Array(19), dv = new DataView(b.buffer);
+    b.set(new TextEncoder().encode("OpusHead"), 0); b[8] = 1; b[9] = 2; dv.setUint16(10, skip, true); dv.setUint32(12, sr, true); return b;
+  }
+  function file(sr, opusHead, chunks) {
+    const skip = opusHead ? (opusHead[10] | (opusHead[11] << 8)) : 312;
+    // A complete file: known segment size, a duration so players show the length, and a cue per cluster for seeking.
+    const last = chunks[chunks.length - 1], durMs = last ? (last.ts + 20000) / 1000 : 0;
+    const info = el(0x1549A966, cat([uint(0x2AD7B1, 1000000), flt(0x4489, durMs), str(0x4D80, "Beatbench"), str(0x5741, "Beatbench")]));
+    const tracks = el(0x1654AE6B, el(0xAE, cat([uint(0xD7, 1), uint(0x73C5, 1), uint(0x83, 2), str(0x86, "A_OPUS"), el(0x63A2, opusHead || head(sr, skip)),
+      uint(0x56AA, Math.round(skip / sr * 1e9)), uint(0x56BB, 80000000), el(0xE1, cat([flt(0xB5, sr), uint(0x9F, 2)]))])));
+    const clusters = [], cueTimes = [];
+    for (let i = 0; i < chunks.length; i += 50) {
+      const list = chunks.slice(i, i + 50), t0 = Math.max(0, Math.round(list[0].ts / 1000)), cl = [uint(0xE7, t0)];
+      for (const c of list) { const rel = Math.round(c.ts / 1000) - t0, hd = Uint8Array.from([0x81, (rel >> 8) & 255, rel & 255, 0x80]); cl.push(el(0xA3, cat([hd, c.data]))); }
+      clusters.push(el(0x1F43B675, cat(cl))); cueTimes.push(t0);
+    }
+    let pos = info.length + tracks.length; const cps = [];
+    clusters.forEach((c, k) => { cps.push(el(0xBB, cat([uint(0xB3, cueTimes[k]), el(0xB7, cat([uint(0xF7, 1), uint(0xF1, pos)]))]))); pos += c.length; });
+    const cues = el(0x1C53BB6B, cat(cps));
+    const body = [info, tracks, ...clusters, cues];
+    let size = 0; for (const x of body) size += x.length;
+    const parts = [
+      el(0x1A45DFA3, cat([uint(0x4286, 1), uint(0x42F7, 1), uint(0x42F2, 4), uint(0x42F3, 8), str(0x4282, "webm"), uint(0x4287, 4), uint(0x4285, 2)])),
+      cat([idB(0x18538067), sizeB(size)]), ...body
+    ];
+    return new Blob(parts, { type: "audio/webm" });
+  }
+  return { file };
+})();
+// Render a whole journey with the same synth that plays live, encode it to Opus as it goes, and wrap it in WebM.
+async function renderSession(T, onProg) {
+  const sr = 48000, FR = 960, s = new DSP.Synth(sr, {});
+  for (const t of noiseTypesNeeded()) { const [nl, nr] = makeNoise(t, sr); s.setNoise(t, nl, nr); }
+  const keepProg = progOrigin; progOrigin = 0.05; applyHarmony();
+  s.setPatch(buildPatch(0.05)); progOrigin = keepProg; applyHarmony();
+  s.cmd({ cmd: "start", at: 0.05, dur: state.fadeIn });
+  s.cmd({ cmd: "sleep", at: T - 20, dur: 20 });
+  const chunks = []; let opusHead = null, err = null;
+  const enc = new AudioEncoder({
+    output: (c, meta) => {
+      const desc = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (!opusHead && desc) { const d = desc instanceof ArrayBuffer ? new Uint8Array(desc) : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength); if (d.length >= 19) opusHead = d.slice(); }
+      const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ ts: c.timestamp, data });
+    },
+    error: (e) => { err = e; }
+  });
+  enc.configure({ codec: "opus", sampleRate: sr, numberOfChannels: 2, bitrate: 128000 });
+  const N = Math.round(T * sr / FR) * FR, L = new Float32Array(FR), R = new Float32Array(FR), buf = new Float32Array(FR * 2);
+  for (let o = 0, k = 0; o < N; o += FR, k++) {
+    s.render(L, R, FR); buf.set(L, 0); buf.set(R, FR);
+    const ad = new AudioData({ format: "f32-planar", sampleRate: sr, numberOfFrames: FR, numberOfChannels: 2, timestamp: Math.round(o * 1e6 / sr), data: buf });
+    enc.encode(ad); ad.close();
+    if (k % 250 === 0) { onProg(0.97 * o / N); await pause(); while (enc.encodeQueueSize > 400) await pause(); }
+    if (err) throw err;
+  }
+  await enc.flush(); enc.close();
+  if (err) throw err;
+  return WebM.file(sr, opusHead, chunks);
+}
+$("#sessBtn").addEventListener("click", async () => {
+  const btn = $("#sessBtn"), msg = $("#exportMsg"), bar = $("#exportBar"), T = Number($("#sessLen").value);
+  if (!state.bands.some(b => b.on)) { msg.textContent = "Nothing to render. Turn on at least one band."; return; }
+  btn.disabled = true; msg.textContent = "Rendering " + fmt(T) + " of audio. This takes a little while."; bar.style.width = "0";
+  try {
+    const blob = await renderSession(T, (p) => { bar.style.width = Math.round(p * 100) + "%"; });
+    bar.style.width = "100%";
+    const base = "beatbench-" + currentName().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Math.round(T / 60) + "min.webm";
+    const dl = await dlPromise;
+    if (dl) {
+      try { await dl.save({ filename: base, data: blob }); msg.textContent = "Saved " + base + "."; }
+      catch (e) { msg.textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save the file here (" + ((e && e.code) || "error") + ")."; }
+    } else if (inViewer) msg.textContent = "Saving files isn't available in this view.";
+    else {
+      const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = base; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000); msg.textContent = "Saved " + base + ".";
+    }
+  } catch (e) { msg.textContent = "Rendering failed: " + (e && e.message ? e.message : e); }
+  finally { btn.disabled = false; }
+});
+$("#sessLen").addEventListener("change", renderExportInfo);
+
+/* ---------- preset backup ---------- */
+function cleanPreset(p) {
+  if (!p || typeof p.name !== "string" || !Array.isArray(p.bands)) return null;
+  const num = (x, lo, hi, d) => { x = Number(x); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+  const bands = p.bands.filter(b => b && TYPES[b.mode]).slice(0, MAX_BANDS).map(b => {
+    const o = {};
+    for (const k of ["mode", "wave", "env", "color", "src"]) if (typeof b[k] === "string") o[k] = b[k].slice(0, 20);
+    for (const k of ["beat", "carrier", "level", "depth", "every", "len", "rate", "lp", "swell", "loop", "ratio", "width", "phase0", "center"]) if (b[k] != null) o[k] = num(b[k], -100, 20000, 0);
+    o.on = b.on !== false; return o;
+  });
+  if (!bands.length) return null;
+  const hm = Object.assign(defaultHarmony(), p.harmony && typeof p.harmony === "object" ? JSON.parse(JSON.stringify(p.harmony)) : {});
+  if (!["manual", "series", "chord", "prog"].includes(hm.mode)) hm.mode = "manual";
+  if (!Array.isArray(hm.chords) || !hm.chords.length || !hm.chords.every(c => Array.isArray(c) && isFinite(c[0]) && QUAL[c[1]] !== undefined)) hm.chords = PROGS.song.chords.map(c => c.slice());
+  const jy = Object.assign(J_DEF(), p.journey && typeof p.journey === "object" ? p.journey : {});
+  return {
+    id: "u" + Date.now() + Math.random().toString(36).slice(2, 6), name: p.name.slice(0, 40), user: true,
+    note: typeof p.note === "string" ? p.note.slice(0, 400) : "Restored preset.", placement: p.placement === "right" ? "right" : "centered",
+    drive: { on: !!(p.drive && p.drive.on), db: num(p.drive && p.drive.db, 0, 12, 3.5) },
+    harmony: hm, journey: { on: !!jy.on, settle: num(jy.settle, 1, 60, 3), emerge: num(jy.emerge, 1, 60, 8), hold: num(jy.hold, 0, 240, 20), ending: ENDINGS[jy.ending] ? jy.ending : "drift", sweep: !!jy.sweep },
+    bands
+  };
+}
+async function savePresetsFile() {
+  const msg = $("#presetsMsg");
+  if (!userPresets.length) { msg.textContent = "No saved presets yet. Use “+ Save current” first."; return; }
+  const name = "beatbench-presets.json", blob = new Blob([JSON.stringify({ beatbench: 1, presets: userPresets }, null, 1)], { type: "application/json" });
+  const dl = await dlPromise;
+  if (dl) { try { await dl.save({ filename: name, data: blob }); msg.textContent = "Saved " + name + "."; } catch (e) { msg.textContent = e && e.code === "declined" ? "Save cancelled." : "Couldn't save the file here."; } return; }
+  if (inViewer) { msg.textContent = "Saving files isn't available in this view."; return; }
+  const url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000); msg.textContent = "Saved " + name + ".";
+}
+async function restorePresetsFile(f) {
+  const msg = $("#presetsMsg");
+  try {
+    if (f.size > 1e6) throw new Error("too large");
+    const d = JSON.parse(await f.text()), list = (Array.isArray(d) ? d : d && d.presets) || [];
+    const got = list.map(cleanPreset).filter(Boolean);
+    if (!got.length) { msg.textContent = "That file has no Beatbench presets in it."; return; }
+    userPresets.push(...got); renderPresets(); save();
+    msg.textContent = "Restored " + got.length + " preset" + (got.length === 1 ? "" : "s") + ": " + got.map(p => p.name).join(", ") + ".";
+  } catch (e) { msg.textContent = "Couldn't read that file. Choose a Beatbench preset backup (.json)."; }
+}
+
 $("#exportBtn").addEventListener("click", async () => {
   const btn = $("#exportBtn"), msg = $("#exportMsg"), bar = $("#exportBar");
   if (!state.bands.some(b => b.on) && state.noise.type === "off") { msg.textContent = "Nothing to render. Turn on at least one band."; return; }
